@@ -1,0 +1,1345 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>AI Trading — منصة التداول المباشرة</title>
+<meta name="description" content="منصة AI Trading: أسعار مباشرة لحظة بلحظة للذهب والفضة والكريبتو والمؤشرات، شارت حي وإشارات ذكاء اصطناعي مع خطة صفقة كاملة." />
+<!-- Open connections to the two live feeds before anything else loads:
+     prices stream straight from the source to this browser, no middleman. -->
+<link rel="preconnect" href="https://biquote.io" crossorigin />
+<link rel="preconnect" href="https://data-api.binance.vision" crossorigin />
+<link rel="dns-prefetch" href="https://data-stream.binance.vision" />
+<link rel="dns-prefetch" href="https://stream.binance.com" />
+<style>
+  :root{
+    --bg:#070b12; --bg2:#0a101b; --panel:#0e1624; --panel2:#111c2e;
+    --line:#1c2a42; --line2:#263650;
+    --text:#e8eef7; --muted:#8fa1ba; --faint:#5d6f88;
+    --gold:#e3b341; --gold2:#f5cf6b;
+    --up:#16c784; --down:#ea3943; --blue:#4c8dff;
+    --up-dim:rgba(22,199,132,.13); --down-dim:rgba(234,57,67,.13);
+    --radius:14px;
+    --mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,monospace;
+    --sans:"Segoe UI",system-ui,-apple-system,Tahoma,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scrollbar-color:var(--line2) var(--bg)}
+  body{
+    margin:0;background:
+      radial-gradient(1100px 480px at 85% -10%,rgba(227,179,65,.07),transparent 60%),
+      radial-gradient(900px 500px at 0% 0%,rgba(76,141,255,.06),transparent 55%),
+      var(--bg);
+    color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.55;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  .num{font-family:var(--mono);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:embed}
+  .up{color:var(--up)} .down{color:var(--down)} .muted{color:var(--muted)}
+
+  /* ---------- top bar ---------- */
+  header.top{
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    padding:12px 18px;border-bottom:1px solid var(--line);
+    background:rgba(10,16,27,.85);backdrop-filter:blur(8px);
+    position:sticky;top:0;z-index:20;
+  }
+  .brand{display:flex;align-items:center;gap:10px;min-height:36px}
+  .brand .mark{
+    width:36px;height:36px;border-radius:10px;display:grid;place-items:center;
+    background:linear-gradient(145deg,#2a2110,#171106);border:1px solid #4a3a14;
+    color:var(--gold2);font-weight:800;font-size:15px;letter-spacing:.5px;
+  }
+  .brand h1{font-size:19px;margin:0;letter-spacing:.3px}
+  .brand h1 span{color:var(--gold)}
+  .brand small{display:block;color:var(--muted);font-size:11.5px;font-weight:400;margin-top:-3px}
+  .top-spacer{flex:1}
+  .pill{
+    display:inline-flex;align-items:center;gap:7px;min-height:36px;
+    padding:5px 12px;border:1px solid var(--line);border-radius:999px;
+    background:var(--panel);font-size:12.5px;color:var(--muted);white-space:nowrap;
+  }
+  .pill b{color:var(--text);font-weight:600}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--faint);flex:none}
+  .dot.live{background:var(--up);box-shadow:0 0 0 0 rgba(22,199,132,.55);animation:pulse 1.8s infinite}
+  .dot.wait{background:var(--gold);animation:blink 1s infinite}
+  .dot.off{background:var(--down)}
+  @keyframes pulse{70%{box-shadow:0 0 0 7px rgba(22,199,132,0)}100%{box-shadow:0 0 0 0 rgba(22,199,132,0)}}
+  @keyframes blink{50%{opacity:.35}}
+  @media (prefers-reduced-motion:reduce){.dot.live,.dot.wait{animation:none}}
+
+  /* ---------- layout ---------- */
+  main.layout{
+    display:grid;gap:14px;padding:14px;max-width:1680px;margin:0 auto;
+    grid-template-columns:292px minmax(0,1fr) 330px;
+    grid-template-areas:"watch chart signal" "watch journal signal";
+    align-items:start;
+  }
+  .panel{
+    background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  .panel > h2{
+    font-size:13px;margin:0;padding:13px 16px 10px;color:var(--muted);
+    font-weight:700;letter-spacing:.4px;display:flex;align-items:center;gap:8px;
+  }
+  .panel > h2::after{content:"";flex:1;height:1px;background:var(--line)}
+  #watchPanel{grid-area:watch} #chartPanel{grid-area:chart}
+  #signalPanel{grid-area:signal} #journalPanel{grid-area:journal}
+
+  /* ---------- watchlist ---------- */
+  .group-title{padding:10px 16px 4px;font-size:12px;color:var(--faint);font-weight:700}
+  .row{
+    display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;
+    text-align:right;background:none;border:0;border-inline-start:3px solid transparent;
+    padding:9px 16px 9px 13px;min-height:52px;align-items:center;
+    transition:background .15s;
+  }
+  .row:hover{background:rgba(76,141,255,.06)}
+  .row.active{background:rgba(227,179,65,.08);border-inline-start-color:var(--gold)}
+  .row .sym{font-weight:700;font-size:14.5px;display:flex;align-items:baseline;gap:8px}
+  .row .sym small{color:var(--muted);font-weight:400;font-size:11.5px;direction:ltr;unicode-bidi:isolate}
+  .row .sub{color:var(--faint);font-size:11.5px}
+  .row .price{font-size:15.5px;font-weight:700;text-align:left;padding:1px 6px;border-radius:6px;transition:background .35s,color .35s}
+  .row .chg{font-size:12px;text-align:left}
+  .flash-up{background:var(--up-dim)!important;color:var(--up)}
+  .flash-down{background:var(--down-dim)!important;color:var(--down)}
+  .watch-foot{padding:12px 16px;border-top:1px solid var(--line);color:var(--faint);font-size:11.5px}
+
+  /* ---------- chart ---------- */
+  .chart-head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;padding:14px 18px 8px}
+  .chart-head .title{font-size:21px;font-weight:800;margin:0}
+  .chart-head .title small{color:var(--muted);font-size:13px;font-weight:500}
+  .big-price{font-size:34px;font-weight:800;line-height:1.05;padding:2px 10px;border-radius:10px;transition:background .35s,color .35s}
+  .quote-grid{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:12.5px}
+  .quote-grid b{color:var(--text);font-size:14px;display:block}
+  .tf-bar{display:flex;gap:6px;flex-wrap:wrap;padding:6px 18px 10px}
+  .tf{
+    min-width:48px;min-height:38px;padding:6px 12px;border-radius:9px;
+    border:1px solid var(--line);background:var(--bg2);color:var(--muted);font-weight:700;
+  }
+  .tf:hover{color:var(--text);border-color:var(--line2)}
+  .tf.active{background:var(--gold);border-color:var(--gold);color:#1a1405}
+  .chart-wrap{position:relative;margin:0 10px 6px}
+  canvas#chart{width:100%;height:520px;display:block;border-radius:10px;background:#0a111e;touch-action:pan-y}
+  .chart-msg{
+    position:absolute;inset:0;display:none;place-items:center;text-align:center;
+    color:var(--muted);padding:20px;background:rgba(10,17,30,.72);border-radius:10px;
+  }
+  .chart-msg.show{display:grid}
+  .chart-msg button{
+    margin-top:10px;min-height:40px;padding:8px 20px;border-radius:9px;
+    border:1px solid var(--gold);background:none;color:var(--gold2);font-weight:700;
+  }
+  .legend{display:flex;gap:16px;flex-wrap:wrap;padding:4px 18px 12px;color:var(--muted);font-size:12px}
+  .legend i{display:inline-block;width:16px;height:3px;border-radius:2px;vertical-align:middle;margin-inline-end:5px}
+  .backtest{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);
+    border-top:1px solid var(--line);border-radius:0 0 var(--radius) var(--radius);overflow:hidden;
+  }
+  .backtest div{background:var(--panel);padding:10px 14px;text-align:center}
+  .backtest b{display:block;font-size:17px}
+  .backtest span{color:var(--faint);font-size:11.5px}
+  .bt-note{padding:8px 18px 12px;color:var(--faint);font-size:11.5px}
+
+  /* ---------- signal ---------- */
+  .signal-box{margin:4px 16px 12px;border:1px solid var(--line);border-radius:12px;padding:16px;text-align:center;background:var(--bg2)}
+  .signal-box.buy{border-color:rgba(22,199,132,.5);background:linear-gradient(180deg,rgba(22,199,132,.12),var(--bg2))}
+  .signal-box.sell{border-color:rgba(234,57,67,.5);background:linear-gradient(180deg,rgba(234,57,67,.12),var(--bg2))}
+  .signal-word{font-size:36px;font-weight:900;line-height:1.45}
+  .signal-box.buy .signal-word{color:var(--up)}
+  .signal-box.sell .signal-word{color:var(--down)}
+  .signal-box.wait .signal-word{color:var(--gold2)}
+  .signal-sub{color:var(--muted);font-size:13px}
+  .gauge{position:relative;height:10px;border-radius:6px;margin:16px 2px 6px;
+    background:linear-gradient(90deg,var(--down),#3a4356 50%,var(--up))}
+  .gauge .needle{
+    position:absolute;top:-4px;width:4px;height:18px;border-radius:3px;background:#fff;
+    box-shadow:0 0 6px rgba(0,0,0,.7);transform:translateX(-50%);transition:left .5s ease;
+  }
+  .gauge-labels{display:flex;justify-content:space-between;color:var(--faint);font-size:11px;direction:ltr}
+  .factors{list-style:none;margin:0;padding:2px 16px 8px}
+  .factors li{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:13.5px}
+  .factors li:last-child{border-bottom:0}
+  .factors .fdot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--faint)}
+  .factors .fdot.pos{background:var(--up)} .factors .fdot.neg{background:var(--down)}
+  .factors .fval{margin-inline-start:auto;color:var(--muted);font-size:12.5px;text-align:left}
+  .plan{margin:8px 16px 14px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .plan div{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;background:var(--bg2);border-bottom:1px solid var(--line);font-size:13.5px}
+  .plan div:last-child{border-bottom:0}
+  .plan .tag{font-weight:800}
+  .plan .num{font-size:15px;font-weight:700}
+  .calc{padding:2px 16px 16px}
+  .calc label{display:block;color:var(--muted);font-size:12.5px;margin:10px 0 5px}
+  .calc input{
+    width:100%;min-height:44px;padding:9px 12px;border-radius:9px;
+    border:1px solid var(--line2);background:var(--bg2);font-family:var(--mono);direction:ltr;text-align:left;
+  }
+  .calc-out{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  .calc-out div{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:center}
+  .calc-out b{display:block;font-size:17px}
+  .calc-out span{color:var(--faint);font-size:11.5px}
+  .cta{
+    width:calc(100% - 32px);margin:0 16px 16px;min-height:50px;border:0;border-radius:11px;
+    background:linear-gradient(145deg,var(--gold2),var(--gold));color:#1a1405;
+    font-weight:900;font-size:16px;
+  }
+  .cta:disabled{opacity:.45;cursor:not-allowed}
+
+  /* ---------- journal ---------- */
+  .journal-empty{padding:6px 18px 18px;color:var(--muted);font-size:13.5px}
+  .trade{
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    padding:11px 18px;border-top:1px solid var(--line);font-size:13.5px;
+  }
+  .trade .side{font-weight:900;padding:2px 10px;border-radius:7px}
+  .trade .side.buy{background:var(--up-dim);color:var(--up)}
+  .trade .side.sell{background:var(--down-dim);color:var(--down)}
+  .trade .grow{flex:1;min-width:150px}
+  .trade button{
+    min-height:38px;padding:6px 14px;border-radius:8px;border:1px solid var(--line2);
+    background:var(--bg2);color:var(--muted);font-weight:700;
+  }
+  .trade button:hover{color:var(--text)}
+
+  footer{max-width:1680px;margin:0 auto;padding:6px 18px 34px;color:var(--faint);font-size:12px;line-height:1.8}
+  footer b{color:var(--muted)}
+  .standalone{
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    max-width:1680px;margin:0 auto 4px;padding:12px 18px;
+  }
+  .standalone p{margin:0;color:var(--muted);font-size:13px;flex:1;min-width:240px}
+  .standalone button{
+    min-height:46px;padding:10px 20px;border-radius:11px;border:1px solid var(--gold);
+    background:linear-gradient(145deg,rgba(227,179,65,.18),rgba(227,179,65,.06));
+    color:var(--gold2);font-weight:800;font-size:14.5px;
+  }
+
+  /* ---------- responsive ---------- */
+  @media (max-width:1180px){
+    main.layout{grid-template-columns:250px minmax(0,1fr);grid-template-areas:"watch chart" "watch signal" "watch journal"}
+    canvas#chart{height:460px}
+  }
+  @media (max-width:760px){
+    main.layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"chart" "signal" "watch" "journal";padding:10px;gap:10px}
+    canvas#chart{height:360px}
+    .big-price{font-size:28px}
+    .chart-head .title{font-size:18px}
+    .backtest{grid-template-columns:repeat(2,1fr)}
+    header.top{padding:10px 12px;gap:8px}
+    .pill{font-size:11.5px;padding:4px 9px}
+    .brand small{display:none}
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="mark" aria-hidden="true">AI</div>
+    <h1>AI <span>Trading</span><small>أسعار مباشرة لحظة بلحظة — بدون وسيط</small></h1>
+  </div>
+  <div class="top-spacer"></div>
+  <span class="pill" id="pillBiquote"><span class="dot wait"></span>الذهب والمؤشرات: <b>جارٍ الاتصال…</b></span>
+  <span class="pill" id="pillBinance"><span class="dot wait"></span>الكريبتو: <b>جارٍ الاتصال…</b></span>
+  <span class="pill">آخر تيك: <b class="num" id="tickAge">—</b></span>
+  <span class="pill">تيك/ثانية: <b class="num" id="tickRate">0</b></span>
+  <span class="pill">القاهرة <b class="num" id="clock">--:--:--</b></span>
+</header>
+
+<main class="layout">
+  <!-- watchlist -->
+  <section class="panel" id="watchPanel" aria-label="قائمة الأسواق">
+    <h2>الأسواق المباشرة</h2>
+    <div id="watchlist"></div>
+    <div class="watch-foot">
+      البث يصل من المصدر إلى متصفحك مباشرة عبر WebSocket — لا يوجد خادم وسيط.
+      الكريبتو من Binance، والذهب والفضة والمؤشرات من biquote.
+      لو انقطع البث لأي سبب، تتحول الأسعار مؤقتاً لوضع احتياطي كل ثانية حتى يرجع البث وحده.
+    </div>
+  </section>
+
+  <!-- chart -->
+  <section class="panel" id="chartPanel" aria-label="الشارت">
+    <div class="chart-head">
+      <div>
+        <p class="title" id="selTitle">الذهب <small class="num">XAUUSD</small></p>
+        <div class="big-price num" id="selPrice">—</div>
+      </div>
+      <div class="quote-grid">
+        <div>Bid<b class="num" id="qBid">—</b></div>
+        <div>Ask<b class="num" id="qAsk">—</b></div>
+        <div>السبريد<b class="num" id="qSpread">—</b></div>
+        <div>تغيّر اليوم<b class="num" id="qChange">—</b></div>
+        <div>أعلى / أدنى<b class="num" id="qRange">—</b></div>
+      </div>
+    </div>
+    <div class="tf-bar" id="tfBar" role="group" aria-label="الفريم الزمني"></div>
+    <div class="chart-wrap">
+      <canvas id="chart" aria-label="شارت الشموع الحي"></canvas>
+      <div class="chart-msg" id="chartMsg"><div><p id="chartMsgText">جارٍ تحميل الشموع…</p><button id="chartRetry" type="button" hidden>إعادة المحاولة</button></div></div>
+    </div>
+    <div class="legend">
+      <span><i style="background:#e3b341"></i>EMA 21</span>
+      <span><i style="background:#4c8dff"></i>EMA 50</span>
+      <span><i style="background:#e8eef7"></i>الدخول</span>
+      <span><i style="background:#ea3943"></i>وقف الخسارة</span>
+      <span><i style="background:#16c784"></i>الأهداف</span>
+      <span class="num" id="ohlcReadout" dir="ltr"></span>
+    </div>
+    <div class="backtest" id="backtestBox">
+      <div><b class="num" id="btTrades">—</b><span>صفقات الباك تست</span></div>
+      <div><b class="num" id="btWin">—</b><span>نسبة الفوز</span></div>
+      <div><b class="num" id="btNet">—</b><span>النتيجة بوحدة R</span></div>
+      <div><b class="num" id="btDd">—</b><span>أقصى تراجع R</span></div>
+    </div>
+    <p class="bt-note" id="btNote">الباك تست يطبّق نفس قواعد الإشارة على الشموع التاريخية المعروضة، بوقف 2×ATR وهدف 2R، ويحسب الوقف قبل الهدف عند تعارضهما داخل الشمعة الواحدة.</p>
+  </section>
+
+  <!-- signal + calculator -->
+  <section class="panel" id="signalPanel" aria-label="إشارة الذكاء الاصطناعي">
+    <h2>إشارة AI — <span id="sigFor">الذهب · 15m</span></h2>
+    <div class="signal-box wait" id="signalBox">
+      <div class="signal-word" id="signalWord">جارٍ التحليل…</div>
+      <div class="signal-sub" id="signalSub">نقرأ الشموع والمؤشرات الآن</div>
+      <div class="gauge"><div class="needle" id="gaugeNeedle" style="left:50%"></div></div>
+      <div class="gauge-labels"><span>بيع قوي</span><span class="num" id="scoreVal">0</span><span>شراء قوي</span></div>
+    </div>
+    <ul class="factors" id="factors"></ul>
+    <div class="plan" aria-label="خطة الصفقة">
+      <div><span class="tag">الدخول (السعر الحي)</span><span class="num" id="planEntry">—</span></div>
+      <div><span class="tag down">وقف الخسارة · <span class="num">2×ATR</span></span><span class="num" id="planSl">—</span></div>
+      <div><span class="tag up">الهدف الأول · <span class="num">2R</span></span><span class="num" id="planTp1">—</span></div>
+      <div><span class="tag up">الهدف الثاني · <span class="num">3R</span></span><span class="num" id="planTp2">—</span></div>
+    </div>
+    <button class="cta" id="paperBtn" type="button" disabled>تنفيذ تجريبي بهذه الخطة</button>
+
+    <h2>حاسبة حجم الصفقة</h2>
+    <div class="calc">
+      <label for="capital">رأس المال ($)</label>
+      <input id="capital" type="number" inputmode="decimal" min="10" step="any" value="1000" />
+      <label for="riskPct">المخاطرة في الصفقة (%)</label>
+      <input id="riskPct" type="number" inputmode="decimal" min="0.1" max="10" step="0.1" value="1" />
+      <div class="calc-out">
+        <div><b class="num" id="riskUsd">—</b><span>المبلغ المعرّض للخسارة</span></div>
+        <div><b class="num" id="units">—</b><span>حجم الصفقة (وحدات)</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- paper journal -->
+  <section class="panel" id="journalPanel" aria-label="الدفتر التجريبي">
+    <h2>الدفتر التجريبي — جلسة اليوم</h2>
+    <div id="journal"><p class="journal-empty">لا صفقات تجريبية بعد. اختر سوقاً، راجع الإشارة والخطة، ثم اضغط «تنفيذ تجريبي» لمتابعتها بالسعر الحي هنا.</p></div>
+  </section>
+</main>
+
+<div class="standalone">
+  <p><b>النشر الخارجي:</b> نزّل نسخة الموقع الكاملة في ملف واحد، وارفعه باسم <span class="num">index.html</span>
+  على أي استضافة خارجية مثل GitHub Pages — هناك يتصل البث المباشر من متصفحك بالمصادر دون أي حاجز.</p>
+  <button id="downloadBtn" type="button">تنزيل نسخة الموقع (index.html)</button>
+</div>
+
+<footer>
+  <b>تنبيه المخاطر:</b> لا توجد استراتيجية دقيقة 100%، والإشارة هنا تحليل آلي لمؤشرات فنية (EMA وMACD وRSI وبولينجر وهيكل السوق) وليست نصيحة مالية.
+  جرّب على الدفتر التجريبي أولاً، ولا تخاطر بمال لا تتحمّل خسارته.
+  الأسعار: الكريبتو بث Binance المباشر، والذهب والفضة والمؤشرات بث biquote (فيد وسيط MT5) — وقد يختلف سعر وسيطك بفارق السبريد.
+  الصفقات التجريبية تُحفظ في هذه الجلسة فقط.
+</footer>
+<script>
+"use strict";
+/* Pristine source of this page, captured before any dynamic DOM is built,
+   so the standalone download is a clean index.html ready for GitHub Pages. */
+var SOURCE_HTML = "<!doctype html>\n" + document.documentElement.outerHTML;
+/* AI Trading — direct-stream terminal.
+   Crypto ticks come straight from Binance's public WebSocket; gold, silver
+   and indices from biquote's SignalR hub. Both connect from this browser
+   with no server in between and no polling: every price on screen is a
+   pushed tick, painted the moment it arrives. REST is used once at load
+   for the opening snapshot and candle history. */
+
+var INSTRUMENTS = [
+  { id:"XAUUSD", ar:"الذهب",       en:"XAUUSD",      group:"المعادن",  dec:2, src:"biquote" },
+  { id:"XAGUSD", ar:"الفضة",       en:"XAGUSD",      group:"المعادن",  dec:3, src:"biquote" },
+  { id:"BTCUSD", ar:"بيتكوين",     en:"BTC/USDT",    group:"الكريبتو", dec:1, src:"binance", pair:"BTCUSDT", bq:"BTCUSD" },
+  { id:"ETHUSD", ar:"إيثيريوم",    en:"ETH/USDT",    group:"الكريبتو", dec:2, src:"binance", pair:"ETHUSDT", bq:"ETHUSD" },
+  { id:"SOLUSD", ar:"سولانا",      en:"SOL/USDT",    group:"الكريبتو", dec:2, src:"binance", pair:"SOLUSDT", bq:"SOLUSD" },
+  { id:"XRPUSD", ar:"ريبل",        en:"XRP/USDT",    group:"الكريبتو", dec:4, src:"binance", pair:"XRPUSDT", bq:"XRPUSD" },
+  { id:"US500",  ar:"S&P 500",     en:"US500",       group:"المؤشرات", dec:1, src:"biquote" },
+  { id:"USTEC",  ar:"ناسداك 100",  en:"USTEC",       group:"المؤشرات", dec:1, src:"biquote" },
+  { id:"US30",   ar:"داو جونز",    en:"US30",        group:"المؤشرات", dec:1, src:"biquote" }
+];
+var BY_ID = {}; INSTRUMENTS.forEach(function(i){ BY_ID[i.id] = i; });
+var BY_PAIR = {}; INSTRUMENTS.forEach(function(i){ if (i.pair) BY_PAIR[i.pair] = i; });
+var TFS = ["1m","5m","15m","1h","4h","1d"];
+var TF_SEC = { "1m":60, "5m":300, "15m":900, "1h":3600, "4h":14400, "1d":86400 };
+
+var state = {
+  selected: "XAUUSD", tf: "15m",
+  quotes: {},            // id -> {price,bid,ask,spread,changePct,high,low,dir,at}
+  candles: [], candleKey: "",
+  signal: null,          // {score,side,atr,factors}
+  plan: null,            // {side,entry,sl,tp1,tp2}
+  trades: [],
+  streamLive: { biquote:false, binance:false },
+  lastTickAt: 0, tickWindow: []
+};
+INSTRUMENTS.forEach(function(i){ state.quotes[i.id] = { price:null, dir:0 }; });
+
+function $(id){ return document.getElementById(id); }
+function fmt(v, dec){
+  if (v == null || !isFinite(v)) return "—";
+  return v.toLocaleString("en-US",{ minimumFractionDigits:dec, maximumFractionDigits:dec });
+}
+function fmtPct(v){
+  if (v == null || !isFinite(v)) return "—";
+  return (v > 0 ? "+" : "") + v.toFixed(2) + "%";
+}
+function num(v){ var n = typeof v === "string" ? parseFloat(v) : v; return (typeof n === "number" && isFinite(n)) ? n : null; }
+
+/* ---------------- watchlist ---------------- */
+var rowRefs = {};
+(function buildWatchlist(){
+  var host = $("watchlist"), lastGroup = null;
+  INSTRUMENTS.forEach(function(inst){
+    if (inst.group !== lastGroup){
+      lastGroup = inst.group;
+      var g = document.createElement("div");
+      g.className = "group-title"; g.textContent = inst.group;
+      host.appendChild(g);
+    }
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "row" + (inst.id === state.selected ? " active" : "");
+    b.setAttribute("aria-label", inst.ar + " " + inst.en);
+    b.innerHTML =
+      '<span class="sym">' + inst.ar + '<small class="num">' + inst.en + '</small></span>' +
+      '<span class="price num">—</span>' +
+      '<span class="sub">السبريد <span class="num spread">—</span></span>' +
+      '<span class="chg num">—</span>';
+    b.addEventListener("click", function(){ selectInstrument(inst.id); });
+    host.appendChild(b);
+    rowRefs[inst.id] = {
+      root: b,
+      price: b.querySelector(".price"),
+      chg: b.querySelector(".chg"),
+      spread: b.querySelector(".spread"),
+      flashTimer: 0
+    };
+  });
+})();
+
+function flash(el, dir){
+  if (!dir) return;
+  el.classList.remove("flash-up","flash-down");
+  void el.offsetWidth; // restart the transition on rapid ticks
+  el.classList.add(dir > 0 ? "flash-up" : "flash-down");
+  clearTimeout(el._ft);
+  el._ft = setTimeout(function(){ el.classList.remove("flash-up","flash-down"); }, 420);
+}
+
+/* ---------------- timeframe bar ---------------- */
+(function buildTf(){
+  var bar = $("tfBar");
+  TFS.forEach(function(tf){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "tf num" + (tf === state.tf ? " active" : "");
+    b.textContent = tf; b.dataset.tf = tf;
+    b.addEventListener("click", function(){
+      if (state.tf === tf) return;
+      state.tf = tf;
+      bar.querySelectorAll(".tf").forEach(function(x){ x.classList.toggle("active", x.dataset.tf === tf); });
+      loadCandles();
+    });
+    bar.appendChild(b);
+  });
+})();
+
+function selectInstrument(id){
+  if (state.selected === id) return;
+  state.selected = id;
+  INSTRUMENTS.forEach(function(i){ rowRefs[i.id].root.classList.toggle("active", i.id === id); });
+  paintHeader();
+  loadCandles();
+}
+
+/* ---------------- header / quote painting ---------------- */
+function paintHeader(){
+  var inst = BY_ID[state.selected], q = state.quotes[inst.id];
+  $("selTitle").innerHTML = inst.ar + ' <small class="num">' + inst.en + "</small>";
+  $("sigFor").textContent = inst.ar + " · " + state.tf;
+  var p = $("selPrice");
+  p.textContent = fmt(q.price, inst.dec);
+  $("qBid").textContent = fmt(q.bid, inst.dec);
+  $("qAsk").textContent = fmt(q.ask, inst.dec);
+  $("qSpread").textContent = q.spread == null ? "—" : fmt(q.spread, inst.dec);
+  var chg = $("qChange");
+  chg.textContent = fmtPct(q.changePct);
+  chg.className = "num " + (q.changePct > 0 ? "up" : q.changePct < 0 ? "down" : "");
+  $("qRange").textContent = (q.high == null ? "—" : fmt(q.high, inst.dec) + " / " + fmt(q.low, inst.dec));
+}
+
+/* ---------------- tick intake ----------------
+   One entry point for every pushed tick. DOM text is written directly —
+   no framework re-render, no batching delay. The chart redraws on the
+   next animation frame, and only when the selected symbol ticks. */
+var drawQueued = false, signalDirty = false, lastSignalAt = 0;
+
+function applyTick(id, t, source){
+  var inst = BY_ID[id]; if (!inst || t.price == null) return;
+  // Binance is the primary crypto feed; biquote crypto is fallback only.
+  if (inst.src === "binance" && source === "biquote" && state.streamLive.binance) return;
+  var q = state.quotes[id];
+  var dir = q.price == null ? 0 : (t.price > q.price ? 1 : t.price < q.price ? -1 : q.dir);
+  q.price = t.price; q.dir = dir; q.at = Date.now();
+  if (t.bid != null) q.bid = t.bid;
+  if (t.ask != null) q.ask = t.ask;
+  if (t.bid != null && t.ask != null) q.spread = t.ask - t.bid;
+  else if (t.spread != null) q.spread = t.spread;
+  if (t.changePct != null) q.changePct = t.changePct;
+  if (t.high != null) q.high = t.high;
+  if (t.low != null) q.low = t.low;
+
+  state.lastTickAt = q.at;
+  state.tickWindow.push(q.at);
+
+  var r = rowRefs[id];
+  r.price.textContent = fmt(q.price, inst.dec);
+  flash(r.price, dir);
+  r.spread.textContent = q.spread == null ? "—" : fmt(q.spread, inst.dec);
+  r.chg.textContent = fmtPct(q.changePct);
+  r.chg.className = "chg num " + (q.changePct > 0 ? "up" : q.changePct < 0 ? "down" : "");
+
+  updateJournalR(id);
+
+  if (id !== state.selected) return;
+  paintHeader();
+  flash($("selPrice"), dir);
+  updateLastCandle(q.price);
+  updatePlanFromPrice(q.price);
+  signalDirty = true;
+  queueDraw();
+}
+
+function updateLastCandle(price){
+  var cs = state.candles; if (!cs.length) return;
+  var nowSec = Math.floor(Date.now() / 1000);
+  var bucket = Math.floor(nowSec / TF_SEC[state.tf]) * TF_SEC[state.tf];
+  var last = cs[cs.length - 1];
+  if (bucket > last.t){
+    cs.push({ t:bucket, o:price, h:price, l:price, c:price, v:0 });
+    if (cs.length > 600) cs.shift();
+    signalDirty = true;
+  } else {
+    last.c = price;
+    if (price > last.h) last.h = price;
+    if (price < last.l) last.l = price;
+  }
+}
+
+function queueDraw(){
+  if (drawQueued) return;
+  drawQueued = true;
+  requestAnimationFrame(function(){ drawQueued = false; drawChart(); });
+}
+</script>
+<script>
+"use strict";
+/* ---------------- REST snapshot / fallback ----------------
+   At boot this seeds prices while the sockets connect. If a stream later
+   drops (blocked WebSocket, network change), the same call runs once a
+   second for the affected feed only, so prices keep moving until the
+   stream heals itself — the pills say so honestly while it lasts. */
+var lastRestOkAt = 0;
+function loadSnapshot(force){
+  var needBiquote = !state.streamLive.biquote;
+  var needBinance = !state.streamLive.binance;
+  if (!force && !needBiquote && !needBinance) return;
+
+  if (needBiquote){
+    var symbols = INSTRUMENTS.map(function(i){ return "symbols=" + (i.bq || i.id); }).join("&");
+    fetch("https://biquote.io/api/latest?" + symbols)
+      .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(json){
+        lastRestOkAt = Date.now();
+        INSTRUMENTS.forEach(function(inst){
+          // Crypto stays on Binance while its stream is live.
+          if (inst.src === "binance" && state.streamLive.binance) return;
+          var t = json[inst.bq || inst.id]; if (!t) return;
+          var bid = num(t.bid), ask = num(t.ask);
+          var mid = num(t.mid) != null ? num(t.mid) : (bid != null && ask != null ? (bid + ask) / 2 : bid);
+          if (mid != null && (force || state.quotes[inst.id].price == null)){
+            applyTick(inst.id, { price:mid, bid:bid, ask:ask, spread:num(t.spread),
+              changePct:num(t.dayDiffPercent), high:num(t.high), low:num(t.low) }, "snapshot");
+          }
+        });
+      })
+      .catch(function(){ /* status pills show the state; stream keeps retrying */ });
+  }
+
+  if (needBinance){
+    var pairs = INSTRUMENTS.filter(function(i){ return i.src === "binance"; })
+      .map(function(i){ return '"' + i.pair + '"'; }).join(",");
+    fetch("https://data-api.binance.vision/api/v3/ticker/24hr?symbols=" +
+        encodeURIComponent("[" + pairs + "]"))
+      .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(list){
+        lastRestOkAt = Date.now();
+        (list || []).forEach(function(t){
+          var inst = BY_PAIR[t.symbol]; if (!inst) return;
+          if (!force && state.quotes[inst.id].price != null) return;
+          applyTick(inst.id, { price:num(t.lastPrice), bid:num(t.bidPrice), ask:num(t.askPrice),
+            changePct:num(t.priceChangePercent), high:num(t.highPrice), low:num(t.lowPrice) }, "snapshot");
+        });
+      })
+      .catch(function(){});
+  }
+}
+
+/* ---------------- candle history ---------------- */
+var candleToken = 0;
+function loadCandles(){
+  var inst = BY_ID[state.selected], tf = state.tf;
+  var token = ++candleToken;
+  state.candles = []; state.signal = null; state.plan = null;
+  $("sigFor").textContent = inst.ar + " · " + tf;
+  $("signalBox").className = "signal-box wait";
+  $("signalWord").textContent = "جارٍ التحليل…";
+  $("signalSub").textContent = "نقرأ شموع " + inst.ar + " · " + tf + " والمؤشرات الآن";
+  $("factors").innerHTML = "";
+  $("paperBtn").disabled = true;
+  $("paperBtn").textContent = "تنفيذ تجريبي بهذه الخطة";
+  showChartMsg("جارٍ تحميل شموع " + inst.ar + " · " + tf + " …", false);
+  drawChart();
+
+  var url = inst.src === "binance"
+    ? "https://data-api.binance.vision/api/v3/klines?symbol=" + inst.pair + "&interval=" + tf + "&limit=500"
+    : "https://biquote.io/api/" + inst.id + "/ohlc?interval=" + tf + "&limit=500";
+
+  fetch(url)
+    .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function(json){
+      if (token !== candleToken) return; // user already switched away
+      var cs = [];
+      if (inst.src === "binance"){
+        (json || []).forEach(function(k){
+          cs.push({ t:Math.floor(k[0] / 1000), o:num(k[1]), h:num(k[2]), l:num(k[3]), c:num(k[4]), v:num(k[5]) || 0 });
+        });
+      } else {
+        (json.bars || []).forEach(function(b){
+          var t = Math.floor(Date.parse(b.openTime) / 1000);
+          if (isFinite(t) && b.open != null)
+            cs.push({ t:t, o:b.open, h:b.high, l:b.low, c:b.close, v:b.tickVolume || b.volume || 0 });
+        });
+        cs.sort(function(a, b){ return a.t - b.t; });
+        cs = cs.filter(function(c, i){ return i === 0 || c.t > cs[i - 1].t; });
+      }
+      if (!cs.length) throw new Error("empty");
+      state.candles = cs;
+      state.candleKey = inst.id + ":" + tf;
+      // Align the live candle with the streaming price immediately.
+      var q = state.quotes[inst.id];
+      if (q.price != null) updateLastCandle(q.price);
+      hideChartMsg();
+      recomputeSignal(true);
+      runBacktest();
+      drawChart();
+    })
+    .catch(function(){
+      if (token !== candleToken) return;
+      var anyPrice = INSTRUMENTS.some(function(i){ return state.quotes[i.id].price != null; });
+      showChartMsg(anyPrice
+        ? "تعذّر تحميل الشموع الآن، لكن الأسعار الحية في القائمة تعمل من البث المباشر."
+        : "تعذّر الاتصال بمصادر الأسعار الآن. البث يعيد الاتصال تلقائياً — تحقق من الإنترنت ثم أعد المحاولة.", true);
+      $("signalBox").className = "signal-box wait";
+      $("signalWord").textContent = "الإشارة غير متاحة";
+      $("signalSub").textContent = "لم تصل شموع " + inst.ar + " · " + tf + " بعد — أعد المحاولة من الشارت";
+      $("scoreVal").textContent = "0";
+      $("gaugeNeedle").style.left = "50%";
+    });
+}
+function showChartMsg(text, retry){
+  $("chartMsgText").textContent = text;
+  $("chartRetry").hidden = !retry;
+  $("chartMsg").classList.add("show");
+}
+function hideChartMsg(){ $("chartMsg").classList.remove("show"); }
+$("chartRetry").addEventListener("click", function(){
+  loadSnapshot(true);
+  loadCandles();
+});
+</script>
+<script>
+"use strict";
+/* ---------------- indicators ---------------- */
+function emaSeries(values, period){
+  var k = 2 / (period + 1), out = new Array(values.length), prev = values[0];
+  for (var i = 0; i < values.length; i++){
+    prev = i === 0 ? values[0] : values[i] * k + prev * (1 - k);
+    out[i] = prev;
+  }
+  return out;
+}
+function rsiSeries(closes, period){
+  var out = new Array(closes.length).fill(50), gain = 0, loss = 0;
+  for (var i = 1; i < closes.length; i++){
+    var d = closes[i] - closes[i - 1];
+    if (i <= period){ gain += Math.max(d, 0) / period; loss += Math.max(-d, 0) / period; }
+    else {
+      gain = (gain * (period - 1) + Math.max(d, 0)) / period;
+      loss = (loss * (period - 1) + Math.max(-d, 0)) / period;
+    }
+    out[i] = loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
+  }
+  return out;
+}
+function atrSeries(cs, period){
+  var out = new Array(cs.length).fill(0), prev = 0;
+  for (var i = 1; i < cs.length; i++){
+    var tr = Math.max(cs[i].h - cs[i].l,
+      Math.abs(cs[i].h - cs[i - 1].c), Math.abs(cs[i].l - cs[i - 1].c));
+    prev = i <= period ? prev + tr / period : (prev * (period - 1) + tr) / period;
+    out[i] = prev;
+  }
+  return out;
+}
+function macdHist(closes){
+  var fast = emaSeries(closes, 12), slow = emaSeries(closes, 26);
+  var line = closes.map(function(_, i){ return fast[i] - slow[i]; });
+  var sig = emaSeries(line, 9);
+  return line.map(function(v, i){ return v - sig[i]; });
+}
+function swingBias(cs){
+  // Last two swing highs / lows (fractal, 2 bars each side).
+  var highs = [], lows = [];
+  for (var i = 2; i < cs.length - 2; i++){
+    if (cs[i].h > cs[i-1].h && cs[i].h > cs[i-2].h && cs[i].h >= cs[i+1].h && cs[i].h >= cs[i+2].h) highs.push(cs[i].h);
+    if (cs[i].l < cs[i-1].l && cs[i].l < cs[i-2].l && cs[i].l <= cs[i+1].l && cs[i].l <= cs[i+2].l) lows.push(cs[i].l);
+  }
+  if (highs.length < 2 || lows.length < 2) return 0;
+  var hh = highs[highs.length-1] > highs[highs.length-2];
+  var hl = lows[lows.length-1] > lows[lows.length-2];
+  if (hh && hl) return 1;
+  if (!hh && !hl) return -1;
+  return 0;
+}
+
+/* Six-factor score, -100..+100. Same rules drive the live signal and
+   the backtest, so what is tested is what is shown. */
+function scoreAt(cs, i, ctx){
+  var close = cs[i].c, factors = [], score = 0;
+  function add(name, pts, note){ score += pts; factors.push({ name:name, pts:pts, note:note }); }
+
+  var trend = 0;
+  if (ctx.ema21[i] > ctx.ema50[i]) trend += 15; else trend -= 15;
+  if (close > ctx.ema50[i]) trend += 10; else trend -= 10;
+  add("اتجاه EMA 21/50", trend, trend > 0 ? "صاعد" : trend < 0 ? "هابط" : "محايد");
+
+  var hist = ctx.hist[i], histPrev = ctx.hist[Math.max(0, i - 1)];
+  var macd = (hist > 0 ? 12 : -12) + (hist > histPrev ? 8 : -8);
+  add("زخم MACD", macd, hist > 0 ? "إيجابي" : "سلبي");
+
+  var rsi = ctx.rsi[i], rsiPts;
+  if (rsi >= 55 && rsi <= 72) rsiPts = 15;
+  else if (rsi > 72) rsiPts = 4;            // overbought: momentum yes, chase no
+  else if (rsi <= 45 && rsi >= 28) rsiPts = -15;
+  else if (rsi < 28) rsiPts = -4;
+  else rsiPts = 0;
+  add("مؤشر RSI 14", rsiPts, rsi.toFixed(0));
+
+  var win = cs.slice(Math.max(0, i - 19), i + 1).map(function(c){ return c.c; });
+  var mean = win.reduce(function(a, b){ return a + b; }, 0) / win.length;
+  var sd = Math.sqrt(win.reduce(function(a, b){ return a + (b - mean) * (b - mean); }, 0) / win.length) || 1e-9;
+  var z = (close - mean) / sd, bbPts = z > 1 ? 12 : z > 0.3 ? 6 : z < -1 ? -12 : z < -0.3 ? -6 : 0;
+  add("بولينجر باندز", bbPts, z > 0 ? "فوق المتوسط" : "تحت المتوسط");
+
+  var structure = swingBias(cs.slice(0, i + 1)) * 15;
+  add("هيكل السوق", structure, structure > 0 ? "قمم وقيعان صاعدة" : structure < 0 ? "قمم وقيعان هابطة" : "متذبذب");
+
+  var mom = 0;
+  for (var j = Math.max(1, i - 2); j <= i; j++) mom += cs[j].c > cs[j].o ? 1 : cs[j].c < cs[j].o ? -1 : 0;
+  add("زخم آخر 3 شموع", mom * 4, mom > 0 ? "شرائي" : mom < 0 ? "بيعي" : "متوازن");
+
+  score = Math.max(-100, Math.min(100, score));
+  return { score:score, factors:factors };
+}
+function indicatorContext(cs){
+  var closes = cs.map(function(c){ return c.c; });
+  return {
+    closes: closes,
+    ema21: emaSeries(closes, 21),
+    ema50: emaSeries(closes, 50),
+    rsi: rsiSeries(closes, 14),
+    hist: macdHist(closes),
+    atr: atrSeries(cs, 14)
+  };
+}
+
+/* ---------------- live signal + plan ---------------- */
+function recomputeSignal(force){
+  var cs = state.candles;
+  if (cs.length < 60) return;
+  var now = Date.now();
+  if (!force && now - lastSignalAt < 750) return; // ticks are faster than indicators need
+  lastSignalAt = now; signalDirty = false;
+  var ctx = indicatorContext(cs);
+  var i = cs.length - 1;
+  var res = scoreAt(cs, i, ctx);
+  var side = res.score >= 35 ? "buy" : res.score <= -35 ? "sell" : "wait";
+  state.signal = { score:res.score, side:side, atr:ctx.atr[i], factors:res.factors, ctx:ctx };
+  paintSignal();
+  var q = state.quotes[state.selected];
+  if (q.price != null) updatePlanFromPrice(q.price);
+  updateCalculator();
+}
+
+function paintSignal(){
+  var s = state.signal; if (!s) return;
+  var box = $("signalBox");
+  box.className = "signal-box " + s.side;
+  $("signalWord").textContent = s.side === "buy" ? "شراء" : s.side === "sell" ? "بيع" : "انتظار";
+  var strength = Math.min(95, Math.round(50 + Math.abs(s.score) / 2));
+  $("signalSub").textContent =
+    s.side === "wait"
+      ? "العوامل غير متفقة بما يكفي — لا صفقة الآن، المستويات للمراقبة"
+      : "قوة اتفاق العوامل " + strength + "% · وقف 2×ATR وهدفان 2R و3R";
+  $("gaugeNeedle").style.left = ((s.score + 100) / 2) + "%";
+  $("scoreVal").textContent = (s.score > 0 ? "+" : "") + s.score;
+  $("factors").innerHTML = s.factors.map(function(f){
+    var cls = f.pts > 0 ? "pos" : f.pts < 0 ? "neg" : "";
+    return '<li><span class="fdot ' + cls + '"></span>' + f.name +
+      '<span class="fval num">' + f.note + " · " + (f.pts > 0 ? "+" : "") + f.pts + "</span></li>";
+  }).join("");
+  $("paperBtn").disabled = s.side === "wait";
+  $("paperBtn").textContent = s.side === "wait"
+    ? "لا صفقة — الإشارة انتظار"
+    : "تنفيذ تجريبي: " + (s.side === "buy" ? "شراء" : "بيع") + " " + BY_ID[state.selected].ar;
+}
+
+/* Plan levels ride the live price: entry is always the current tick,
+   stop distance is fixed by ATR so risk stays constant while watching. */
+function updatePlanFromPrice(price){
+  var s = state.signal; if (!s || !s.atr) return;
+  var dir = s.side === "sell" ? -1 : 1; // wait: show the bullish-side levels greyed by context
+  if (s.side === "wait" && s.score < 0) dir = -1;
+  var risk = 2 * s.atr;
+  state.plan = {
+    side: dir > 0 ? "buy" : "sell", entry: price,
+    sl: price - dir * risk, tp1: price + dir * 2 * risk, tp2: price + dir * 3 * risk,
+    riskDist: risk
+  };
+  var dec = BY_ID[state.selected].dec;
+  $("planEntry").textContent = fmt(state.plan.entry, dec);
+  $("planSl").textContent = fmt(state.plan.sl, dec);
+  $("planTp1").textContent = fmt(state.plan.tp1, dec);
+  $("planTp2").textContent = fmt(state.plan.tp2, dec);
+}
+
+/* ---------------- position-size calculator ---------------- */
+function updateCalculator(){
+  var capital = num($("capital").value), riskPct = num($("riskPct").value);
+  if (capital == null || riskPct == null || !state.plan){
+    $("riskUsd").textContent = "—"; $("units").textContent = "—"; return;
+  }
+  var riskUsd = capital * riskPct / 100;
+  var units = state.plan.riskDist > 0 ? riskUsd / state.plan.riskDist : 0;
+  $("riskUsd").textContent = "$" + fmt(riskUsd, 2);
+  $("units").textContent = fmt(units, units < 1 ? 4 : units < 100 ? 2 : 0);
+}
+$("capital").addEventListener("input", updateCalculator);
+$("riskPct").addEventListener("input", updateCalculator);
+</script>
+<script>
+"use strict";
+/* ---------------- canvas chart ----------------
+   Hand-drawn, zero library weight: the page paints instantly and each
+   tick redraws only this canvas on the next animation frame. */
+var canvas = $("chart"), ctx2d = canvas.getContext("2d");
+var hover = null; // {x, index}
+
+function sizeCanvas(){
+  var rect = canvas.getBoundingClientRect();
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+  ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { w: rect.width, h: rect.height };
+}
+
+function drawChart(){
+  var size = sizeCanvas(), W = size.w, H = size.h;
+  ctx2d.clearRect(0, 0, W, H);
+  var cs = state.candles;
+  if (cs.length < 2) return;
+  var inst = BY_ID[state.selected];
+  var visible = cs.slice(-90);
+  var offset = cs.length - visible.length;
+
+  var padR = 74, padL = 8, padT = 14, padB = 26;
+  var plotW = W - padL - padR, plotH = H - padT - padB;
+
+  var min = Infinity, max = -Infinity;
+  visible.forEach(function(c){ if (c.l < min) min = c.l; if (c.h > max) max = c.h; });
+  if (state.plan){
+    [state.plan.sl, state.plan.tp2].forEach(function(v){
+      if (v < min) min = v; if (v > max) max = v;
+    });
+  }
+  var span = (max - min) || 1;
+  min -= span * 0.06; max += span * 0.06; span = max - min;
+  function y(price){ return padT + (max - price) / span * plotH; }
+  var step = plotW / visible.length;
+  function x(i){ return padL + step * (i + 0.5); }
+
+  // grid + price axis
+  ctx2d.font = "11px " + getComputedStyle(document.body).getPropertyValue("--mono");
+  ctx2d.textBaseline = "middle";
+  for (var g = 0; g <= 5; g++){
+    var price = min + span * g / 5, gy = y(price);
+    ctx2d.strokeStyle = "rgba(38,54,80,.55)"; ctx2d.lineWidth = 1;
+    ctx2d.beginPath(); ctx2d.moveTo(padL, gy); ctx2d.lineTo(padL + plotW, gy); ctx2d.stroke();
+    ctx2d.fillStyle = "#5d6f88"; ctx2d.textAlign = "left";
+    ctx2d.fillText(fmt(price, inst.dec), padL + plotW + 8, gy);
+  }
+  // time axis
+  ctx2d.fillStyle = "#5d6f88"; ctx2d.textAlign = "center";
+  var labelEvery = Math.ceil(visible.length / 6);
+  visible.forEach(function(c, i){
+    if (i % labelEvery !== 0) return;
+    var d = new Date(c.t * 1000);
+    var label = state.tf === "1d"
+      ? d.toLocaleDateString("en-GB", { day:"2-digit", month:"short" })
+      : d.toLocaleTimeString("en-GB", { hour:"2-digit", minute:"2-digit" });
+    ctx2d.fillText(label, x(i), H - 12);
+  });
+
+  // volume (subtle, bottom 12% of plot)
+  var maxV = Math.max.apply(null, visible.map(function(c){ return c.v || 0; })) || 1;
+  visible.forEach(function(c, i){
+    if (!c.v) return;
+    var vh = (c.v / maxV) * plotH * 0.12;
+    ctx2d.fillStyle = c.c >= c.o ? "rgba(22,199,132,.25)" : "rgba(234,57,67,.25)";
+    ctx2d.fillRect(x(i) - step * 0.32, padT + plotH - vh, step * 0.64, vh);
+  });
+
+  // EMA lines
+  if (state.signal && state.signal.ctx){
+    [["ema21", "#e3b341"], ["ema50", "#4c8dff"]].forEach(function(pair){
+      var series = state.signal.ctx[pair[0]];
+      ctx2d.strokeStyle = pair[1]; ctx2d.lineWidth = 1.4; ctx2d.beginPath();
+      visible.forEach(function(c, i){
+        var v = series[offset + i]; if (v == null) return;
+        if (i === 0) ctx2d.moveTo(x(i), y(v)); else ctx2d.lineTo(x(i), y(v));
+      });
+      ctx2d.stroke();
+    });
+  }
+
+  // candles
+  var bodyW = Math.max(2, step * 0.62);
+  visible.forEach(function(c, i){
+    var up = c.c >= c.o, color = up ? "#16c784" : "#ea3943";
+    ctx2d.strokeStyle = color; ctx2d.fillStyle = color; ctx2d.lineWidth = 1;
+    ctx2d.beginPath(); ctx2d.moveTo(x(i), y(c.h)); ctx2d.lineTo(x(i), y(c.l)); ctx2d.stroke();
+    var top = y(Math.max(c.o, c.c)), bottom = y(Math.min(c.o, c.c));
+    ctx2d.fillRect(x(i) - bodyW / 2, top, bodyW, Math.max(1.5, bottom - top));
+  });
+
+  // plan levels: entry / stop / targets with right-edge labels
+  if (state.plan){
+    var levels = [
+      { v: state.plan.entry, color: "#e8eef7", label: "دخول" },
+      { v: state.plan.sl,    color: "#ea3943", label: "وقف" },
+      { v: state.plan.tp1,   color: "#16c784", label: "هدف 1" },
+      { v: state.plan.tp2,   color: "#16c784", label: "هدف 2" }
+    ];
+    levels.forEach(function(lv){
+      var ly = y(lv.v);
+      if (ly < padT - 4 || ly > padT + plotH + 4) return;
+      ctx2d.strokeStyle = lv.color; ctx2d.lineWidth = 1.2;
+      ctx2d.setLineDash([6, 4]);
+      ctx2d.beginPath(); ctx2d.moveTo(padL, ly); ctx2d.lineTo(padL + plotW, ly); ctx2d.stroke();
+      ctx2d.setLineDash([]);
+      ctx2d.fillStyle = lv.color;
+      var text = lv.label + " " + fmt(lv.v, inst.dec);
+      ctx2d.font = "bold 10.5px " + getComputedStyle(document.body).getPropertyValue("--sans");
+      var tw = ctx2d.measureText(text).width + 10;
+      roundRect(padL + plotW - tw - 4, ly - 10, tw, 20, 5);
+      ctx2d.fill();
+      ctx2d.fillStyle = "#0a101b"; ctx2d.textAlign = "center";
+      ctx2d.fillText(text, padL + plotW - tw / 2 - 4, ly + 0.5);
+      ctx2d.font = "11px " + getComputedStyle(document.body).getPropertyValue("--mono");
+    });
+  }
+
+  // last price marker
+  var q = state.quotes[state.selected];
+  if (q.price != null){
+    var py = y(q.price);
+    ctx2d.fillStyle = q.dir < 0 ? "#ea3943" : "#16c784";
+    roundRect(padL + plotW + 2, py - 10, padR - 6, 20, 5); ctx2d.fill();
+    ctx2d.fillStyle = "#fff"; ctx2d.textAlign = "center";
+    ctx2d.font = "bold 11px " + getComputedStyle(document.body).getPropertyValue("--mono");
+    ctx2d.fillText(fmt(q.price, inst.dec), padL + plotW + padR / 2 - 1, py + 0.5);
+  }
+
+  // crosshair
+  if (hover && hover.index >= 0 && hover.index < visible.length){
+    var c = visible[hover.index], hx = x(hover.index);
+    ctx2d.strokeStyle = "rgba(143,161,186,.6)"; ctx2d.setLineDash([3, 3]);
+    ctx2d.beginPath(); ctx2d.moveTo(hx, padT); ctx2d.lineTo(hx, padT + plotH); ctx2d.stroke();
+    ctx2d.setLineDash([]);
+    var d = new Date(c.t * 1000);
+    $("ohlcReadout").textContent =
+      d.toLocaleString("en-GB", { day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit" }) +
+      "  O " + fmt(c.o, inst.dec) + "  H " + fmt(c.h, inst.dec) +
+      "  L " + fmt(c.l, inst.dec) + "  C " + fmt(c.c, inst.dec);
+  }
+  canvas._geom = { padL:padL, step:step, count:visible.length };
+}
+function roundRect(x, y, w, h, r){
+  ctx2d.beginPath();
+  ctx2d.moveTo(x + r, y);
+  ctx2d.arcTo(x + w, y, x + w, y + h, r);
+  ctx2d.arcTo(x + w, y + h, x, y + h, r);
+  ctx2d.arcTo(x, y + h, x, y, r);
+  ctx2d.arcTo(x, y, x + w, y, r);
+  ctx2d.closePath();
+}
+canvas.addEventListener("pointermove", function(e){
+  var g = canvas._geom; if (!g) return;
+  var rect = canvas.getBoundingClientRect();
+  var idx = Math.floor((e.clientX - rect.left - g.padL) / g.step);
+  hover = { index: Math.max(0, Math.min(g.count - 1, idx)) };
+  queueDraw();
+});
+canvas.addEventListener("pointerleave", function(){
+  hover = null; $("ohlcReadout").textContent = ""; queueDraw();
+});
+if (window.ResizeObserver) new ResizeObserver(queueDraw).observe(canvas);
+window.addEventListener("resize", queueDraw);
+</script>
+<script>
+"use strict";
+/* ---------------- backtest (same rules as the live signal) ---------------- */
+function runBacktest(){
+  var cs = state.candles;
+  var box = { trades:$("btTrades"), win:$("btWin"), net:$("btNet"), dd:$("btDd") };
+  if (cs.length < 80){
+    box.trades.textContent = box.win.textContent = box.net.textContent = box.dd.textContent = "—";
+    return;
+  }
+  var ctx = indicatorContext(cs);
+  var trades = 0, wins = 0, netR = 0, peak = 0, maxDd = 0, equity = 0;
+  var pos = null;
+  for (var i = 60; i < cs.length - 1; i++){
+    if (pos){
+      var c = cs[i], exitR = null;
+      var hitSl = pos.dir > 0 ? c.l <= pos.sl : c.h >= pos.sl;
+      var hitTp = pos.dir > 0 ? c.h >= pos.tp : c.l <= pos.tp;
+      if (hitSl) exitR = -1;                       // stop first: conservative
+      else if (hitTp) exitR = 2;
+      else if (i - pos.at >= 48) exitR = pos.dir * (c.c - pos.entry) / pos.risk;
+      if (exitR != null){
+        trades++; if (exitR > 0) wins++;
+        netR += exitR; equity += exitR;
+        if (equity > peak) peak = equity;
+        if (peak - equity > maxDd) maxDd = peak - equity;
+        pos = null;
+      }
+      continue;
+    }
+    var res = scoreAt(cs, i, ctx);
+    if (Math.abs(res.score) < 35 || !ctx.atr[i]) continue;
+    var dir = res.score > 0 ? 1 : -1;
+    var entry = cs[i + 1].o, risk = 2 * ctx.atr[i];
+    pos = { dir:dir, entry:entry, risk:risk, sl:entry - dir * risk, tp:entry + dir * 2 * risk, at:i + 1 };
+  }
+  var inst = BY_ID[state.selected];
+  var days = Math.max(1, Math.round((cs[cs.length-1].t - cs[0].t) / 86400));
+  box.trades.textContent = trades;
+  box.win.textContent = trades ? Math.round(wins / trades * 100) + "%" : "—";
+  box.net.textContent = (netR > 0 ? "+" : "") + netR.toFixed(1) + "R";
+  box.net.className = "num " + (netR > 0 ? "up" : netR < 0 ? "down" : "");
+  box.dd.textContent = "-" + maxDd.toFixed(1) + "R";
+  $("btNote").textContent =
+    "باك تست " + inst.ar + " على فريم " + state.tf + ": " + cs.length + " شمعة (نحو " + days +
+    " يوم) بنفس قواعد الإشارة، وقف 2×ATR وهدف 2R وأقصى مدة 48 شمعة. النتيجة التاريخية لا تضمن المستقبل" +
+    (netR < 0 ? " — ولاحظ أن هذه الفترة سالبة، فالحذر واجب على هذا الفريم." : ".");
+}
+
+/* ---------------- paper journal (this session) ---------------- */
+$("paperBtn").addEventListener("click", function(){
+  if (!state.plan || !state.signal || state.signal.side === "wait") return;
+  var inst = BY_ID[state.selected];
+  state.trades.unshift({
+    id: Date.now(), symbol: inst.id, ar: inst.ar, dec: inst.dec,
+    side: state.plan.side, tf: state.tf, score: state.signal.score,
+    entry: state.plan.entry, sl: state.plan.sl, tp1: state.plan.tp1, tp2: state.plan.tp2,
+    risk: state.plan.riskDist, status: "open", exit: null, resultR: null,
+    at: new Date()
+  });
+  renderJournal();
+});
+function tradeR(t, price){
+  if (price == null || !t.risk) return null;
+  return (t.side === "buy" ? price - t.entry : t.entry - price) / t.risk;
+}
+function renderJournal(){
+  var host = $("journal");
+  if (!state.trades.length){
+    host.innerHTML = '<p class="journal-empty">لا صفقات تجريبية بعد. اختر سوقاً، راجع الإشارة والخطة، ثم اضغط «تنفيذ تجريبي» لمتابعتها بالسعر الحي هنا.</p>';
+    return;
+  }
+  host.innerHTML = "";
+  state.trades.forEach(function(t){
+    var q = state.quotes[t.symbol];
+    var r = t.status === "open" ? tradeR(t, q.price) : t.resultR;
+    var div = document.createElement("div");
+    div.className = "trade";
+    div.innerHTML =
+      '<span class="side ' + t.side + '">' + (t.side === "buy" ? "شراء" : "بيع") + "</span>" +
+      '<span class="grow"><b>' + t.ar + '</b> <span class="muted num">' + t.symbol + " · " + t.tf +
+      " · إشارة " + (t.score > 0 ? "+" : "") + t.score + "</span><br>" +
+      '<span class="muted">دخول</span> <span class="num">' + fmt(t.entry, t.dec) + "</span> " +
+      '<span class="muted">وقف</span> <span class="num down">' + fmt(t.sl, t.dec) + "</span> " +
+      '<span class="muted">هدف</span> <span class="num up">' + fmt(t.tp1, t.dec) + "</span></span>" +
+      '<b class="num ' + (r > 0 ? "up" : r < 0 ? "down" : "") + '" data-r="' + t.id + '">' +
+      (r == null ? "—" : (r > 0 ? "+" : "") + r.toFixed(2) + "R") + "</b>";
+    if (t.status === "open"){
+      var close = document.createElement("button");
+      close.type = "button"; close.textContent = "إغلاق بالسعر الحي";
+      close.addEventListener("click", function(){
+        var price = state.quotes[t.symbol].price;
+        if (price == null) return;
+        t.status = "closed"; t.exit = price; t.resultR = tradeR(t, price);
+        renderJournal();
+      });
+      div.appendChild(close);
+    } else {
+      var done = document.createElement("span");
+      done.className = "muted";
+      done.innerHTML = 'أُغلقت عند <span class="num">' + fmt(t.exit, t.dec) + "</span>";
+      div.appendChild(done);
+    }
+    var del = document.createElement("button");
+    del.type = "button"; del.textContent = "حذف";
+    del.setAttribute("aria-label", "حذف الصفقة");
+    del.addEventListener("click", function(){
+      state.trades = state.trades.filter(function(x){ return x.id !== t.id; });
+      renderJournal();
+    });
+    div.appendChild(del);
+    host.appendChild(div);
+  });
+}
+function updateJournalR(symbol){
+  state.trades.forEach(function(t){
+    if (t.symbol !== symbol || t.status !== "open") return;
+    var el = document.querySelector('[data-r="' + t.id + '"]');
+    if (!el) return;
+    var r = tradeR(t, state.quotes[symbol].price);
+    if (r == null) return;
+    el.textContent = (r > 0 ? "+" : "") + r.toFixed(2) + "R";
+    el.className = "num " + (r > 0 ? "up" : r < 0 ? "down" : "");
+  });
+}
+</script>
+<script>
+"use strict";
+/* ---------------- connection status ---------------- */
+function setPill(id, mode, text){
+  var pill = $(id);
+  pill.querySelector(".dot").className = "dot " + mode;
+  pill.querySelector("b").textContent = text;
+}
+
+/* ---------------- biquote stream (gold / silver / indices) ----------------
+   Minimal SignalR JSON client: negotiate -> WebSocket -> handshake ->
+   Subscribe. Ticks are pushed several times a second; reconnects use
+   short backoff so a drop heals in about a second. */
+var RS = "\x1e";
+function connectBiquote(attempt){
+  attempt = attempt || 0;
+  setPill("pillBiquote", "wait", attempt ? "إعادة اتصال…" : "جارٍ الاتصال…");
+  fetch("https://biquote.io/hubs/tick/negotiate?negotiateVersion=1", { method:"POST" })
+    .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function(neg){
+      var token = neg.connectionToken || neg.connectionId;
+      if (!token) throw new Error("no token");
+      var ws = new WebSocket("wss://biquote.io/hubs/tick?id=" + encodeURIComponent(token));
+      var lastMsg = Date.now(), ping = null, watchdog = null, dead = false;
+
+      function cleanup(){
+        if (ping) clearInterval(ping);
+        if (watchdog) clearInterval(watchdog);
+      }
+      function fail(){
+        if (dead) return; dead = true; cleanup();
+        state.streamLive.biquote = false;
+        setPill("pillBiquote", "off", "انقطع — إعادة…");
+        try { ws.close(); } catch (e) {}
+        setTimeout(function(){ connectBiquote(Math.min(attempt + 1, 5)); },
+          Math.min(8000, 600 * Math.pow(2, attempt)));
+      }
+      ws.onopen = function(){
+        lastMsg = Date.now();
+        ws.send(JSON.stringify({ protocol:"json", version:1 }) + RS);
+      };
+      ws.onmessage = function(ev){
+        lastMsg = Date.now();
+        String(ev.data).split(RS).forEach(function(part){
+          if (!part) return;
+          var msg; try { msg = JSON.parse(part); } catch (e) { return; }
+          if (msg.type === undefined){           // handshake done
+            if (msg.error){ fail(); return; }
+            state.streamLive.biquote = true;
+            setPill("pillBiquote", "live", "مباشر");
+            ws.send(JSON.stringify({
+              type:1, invocationId:"1", target:"Subscribe",
+              arguments:[INSTRUMENTS.map(function(i){ return i.bq || i.id; })]
+            }) + RS);
+            ping = setInterval(function(){
+              if (ws.readyState === 1) ws.send(JSON.stringify({ type:6 }) + RS);
+            }, 15000);
+            watchdog = setInterval(function(){
+              if (Date.now() - lastMsg > 20000) fail();  // silent socket = dead socket
+            }, 5000);
+          } else if (msg.type === 1 && msg.target === "ReceiveTick"){
+            var t = msg.arguments && msg.arguments[0]; if (!t || !t.symbol) return;
+            var inst = BY_ID[t.symbol] ||
+              INSTRUMENTS.filter(function(i){ return i.bq === t.symbol; })[0];
+            if (!inst) return;
+            var bid = num(t.bid), ask = num(t.ask);
+            var price = num(t.mid) != null ? num(t.mid)
+              : (bid != null && ask != null ? (bid + ask) / 2 : bid);
+            applyTick(inst.id, { price:price, bid:bid, ask:ask, spread:num(t.spread),
+              changePct:num(t.dayDiffPercent), high:num(t.high), low:num(t.low) }, "biquote");
+          } else if (msg.type === 7){
+            fail();
+          }
+        });
+      };
+      ws.onclose = fail;
+      ws.onerror = fail;
+    })
+    .catch(function(){
+      state.streamLive.biquote = false;
+      setPill("pillBiquote", "off", "تعذّر الاتصال — إعادة…");
+      setTimeout(function(){ connectBiquote(Math.min(attempt + 1, 5)); },
+        Math.min(8000, 600 * Math.pow(2, attempt)));
+    });
+}
+
+/* ---------------- Binance stream (crypto) ----------------
+   bookTicker pushes every bid/ask change (many per second on BTC);
+   miniTicker adds the 24h change once a second. The vision mirror is
+   tried first because it is not geo-blocked; the main host is the
+   fallback. */
+var BINANCE_HOSTS = ["data-stream.binance.vision", "stream.binance.com:443", "stream.binance.com:9443"];
+function connectBinance(attempt){
+  attempt = attempt || 0;
+  setPill("pillBinance", "wait", attempt ? "إعادة اتصال…" : "جارٍ الاتصال…");
+  var streams = [];
+  INSTRUMENTS.filter(function(i){ return i.src === "binance"; }).forEach(function(i){
+    var p = i.pair.toLowerCase();
+    streams.push(p + "@bookTicker", p + "@miniTicker");
+  });
+  var host = BINANCE_HOSTS[attempt % BINANCE_HOSTS.length];
+  var ws = new WebSocket("wss://" + host + "/stream?streams=" + streams.join("/"));
+  var lastMsg = Date.now(), watchdog = null, dead = false;
+
+  function fail(){
+    if (dead) return; dead = true;
+    if (watchdog) clearInterval(watchdog);
+    state.streamLive.binance = false;
+    setPill("pillBinance", "off", "انقطع — إعادة…");
+    try { ws.close(); } catch (e) {}
+    setTimeout(function(){ connectBinance(attempt + 1); },
+      Math.min(8000, 600 * Math.pow(2, Math.min(attempt, 4))));
+  }
+  ws.onopen = function(){
+    lastMsg = Date.now();
+    state.streamLive.binance = true;
+    setPill("pillBinance", "live", "مباشر");
+    watchdog = setInterval(function(){
+      if (Date.now() - lastMsg > 20000) fail();
+    }, 5000);
+  };
+  ws.onmessage = function(ev){
+    lastMsg = Date.now();
+    var msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
+    var d = msg.data; if (!d || !d.s) return;
+    var inst = BY_PAIR[d.s]; if (!inst) return;
+    if (d.e === "bookTicker" || (d.b != null && d.a != null && d.c == null)){
+      var bid = num(d.b), ask = num(d.a);
+      if (bid == null || ask == null) return;
+      applyTick(inst.id, { price:(bid + ask) / 2, bid:bid, ask:ask }, "binance");
+    } else if (d.e === "24hrMiniTicker"){
+      var close = num(d.c), open = num(d.o);
+      applyTick(inst.id, { price:close, high:num(d.h), low:num(d.l),
+        changePct:(close != null && open) ? (close - open) / open * 100 : null }, "binance");
+    }
+  };
+  ws.onclose = fail;
+  ws.onerror = fail;
+}
+
+/* ---------------- header meters (UI timers only — data is pushed) ---------------- */
+setInterval(function(){
+  var now = Date.now();
+  $("tickAge").textContent = state.lastTickAt
+    ? Math.max(0, now - state.lastTickAt) + "ms" : "—";
+  while (state.tickWindow.length && now - state.tickWindow[0] > 1000) state.tickWindow.shift();
+  $("tickRate").textContent = state.tickWindow.length;
+  if (signalDirty) recomputeSignal(false);
+}, 200);
+
+setInterval(function(){
+  $("clock").textContent = new Date().toLocaleTimeString("en-GB",
+    { timeZone:"Africa/Cairo", hour:"2-digit", minute:"2-digit", second:"2-digit" });
+}, 1000);
+
+/* ---------------- connection supervisor ----------------
+   The streams are the product; REST is only a bridge. While either
+   stream is down for more than a few seconds, prices refresh once a
+   second over REST and the pill reads "احتياطي" until the socket is
+   back — then polling stops on its own. */
+var bootAt = Date.now();
+setInterval(function(){
+  var down = !state.streamLive.biquote || !state.streamLive.binance;
+  if (!down || Date.now() - bootAt < 4000) return;
+  loadSnapshot(true);
+  if (Date.now() - lastRestOkAt < 3000){
+    if (!state.streamLive.biquote) setPill("pillBiquote", "wait", "احتياطي — إعادة بث…");
+    if (!state.streamLive.binance) setPill("pillBinance", "wait", "احتياطي — إعادة بث…");
+  }
+}, 1000);
+document.addEventListener("visibilitychange", function(){
+  if (!document.hidden && (!state.streamLive.biquote || !state.streamLive.binance))
+    loadSnapshot(true);
+});
+
+/* ---------------- standalone download (external hosting) ---------------- */
+$("downloadBtn").addEventListener("click", function(){
+  var blob = new Blob([SOURCE_HTML], { type:"text/html;charset=utf-8" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "index.html";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+});
+
+/* ---------------- boot: streams first, snapshot + candles in parallel ---------------- */
+paintHeader();
+connectBiquote(0);
+connectBinance(0);
+loadSnapshot(true);
+loadCandles();
+</script>
+</body>
+</html>
