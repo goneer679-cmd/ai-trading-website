@@ -220,6 +220,42 @@
     color:var(--gold2);font-weight:800;font-size:14.5px;
   }
 
+
+  /* ---------- gold strategy panel (C-exit-trail, paper only) ---------- */
+  .gold-outer{max-width:1680px;margin:0 auto;padding:0 14px 14px}
+  .gold-wrap{padding:2px 16px 16px}
+  .gold-note{color:var(--muted);font-size:12.5px;margin:6px 0 12px}
+  .gold-state{border:1px solid var(--line);border-radius:12px;padding:16px;text-align:center;background:var(--bg2);margin-bottom:12px}
+  .gold-state.long{border-color:rgba(22,199,132,.5);background:linear-gradient(180deg,rgba(22,199,132,.12),var(--bg2))}
+  .gold-state.short{border-color:rgba(234,57,67,.5);background:linear-gradient(180deg,rgba(234,57,67,.12),var(--bg2))}
+  .gold-state .gold-word{font-size:30px;font-weight:900;line-height:1.4}
+  .gold-state.long .gold-word{color:var(--up)}
+  .gold-state.short .gold-word{color:var(--down)}
+  .gold-state.flat .gold-word{color:var(--gold2)}
+  .gold-sub{color:var(--muted);font-size:13px}
+  .gold-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:12px}
+  .gold-kv div{background:var(--panel);padding:10px 12px;text-align:center}
+  .gold-kv b{display:block;font-size:16px}
+  .gold-kv span{color:var(--faint);font-size:11.5px}
+  .gold-bt{border:1px solid #4a3a14;border-radius:12px;padding:12px 16px;background:rgba(227,179,65,.05);margin-bottom:12px}
+  .gold-bt h3{margin:0 0 8px;font-size:13.5px;color:var(--gold2)}
+  .gold-bt ul{margin:0;padding-inline-start:18px;font-size:13px;color:var(--muted);line-height:1.9}
+  .gold-bt b{color:var(--text)}
+  .gold-sec h3{font-size:13.5px;color:var(--muted);margin:14px 0 6px}
+  .gold-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+  table.gold-table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:760px}
+  .gold-table th,.gold-table td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  .gold-table th{color:var(--faint);font-size:11.5px;background:var(--bg2)}
+  .gold-table tr:last-child td{border-bottom:0}
+  .badge{display:inline-block;padding:1px 8px;border-radius:6px;font-size:11px;font-weight:800}
+  .badge.paper{background:var(--up-dim);color:var(--up)}
+  .badge.replay{background:rgba(76,141,255,.15);color:var(--blue)}
+  .gold-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+  .gold-actions button{min-height:42px;padding:8px 16px;border-radius:9px;border:1px solid var(--line2);background:var(--bg2);color:var(--text);font-weight:700}
+  .gold-actions button:hover{border-color:var(--gold);color:var(--gold2)}
+  .gold-actions button.primary{border-color:var(--gold);color:var(--gold2)}
+  .gold-empty{padding:12px 4px;color:var(--muted);font-size:13px}
+
   /* ---------- responsive ---------- */
   @media (max-width:1180px){
     main.layout{grid-template-columns:250px minmax(0,1fr);grid-template-areas:"watch chart" "watch signal" "watch journal"}
@@ -337,6 +373,49 @@
     <div id="journal"><p class="journal-empty">لا صفقات تجريبية بعد. اختر سوقاً، راجع الإشارة والخطة، ثم اضغط «تنفيذ تجريبي» لمتابعتها بالسعر الحي هنا.</p></div>
   </section>
 </main>
+
+<div class="gold-outer">
+<!-- Gold Strategy — paper signals panel (C-exit-trail, XAUUSD H4, biquote feed).
+     Frozen rules only; no live trading, no real money. -->
+<section class="panel" id="goldPanel" aria-label="إستراتيجية الذهب — إشارات ورقية">
+  <h2>إستراتيجية الذهب — إشارات ورقية · C-exit-trail · XAUUSD · H4</h2>
+  <div class="gold-wrap">
+    <p class="gold-note">الفيد: biquote (سبوت) — شموع H4 من الموقع نفسه، والشمعة الجارية تتحدث مع كل تيك حي.
+    الإشارات تُحسب من الشموع المغلقة فقط. الصفقة الورقية تُسجَّل فقط إذا فُتحت بعد أول تشغيل لهذه اللوحة في هذا المتصفح — لا إعادة ملء.
+    هذا الدفتر منفصل تماماً عن دفتر paper_journal_trail.md (فيدا Dukascopy وYahoo): صفقاته لا تُدمج فيه ولا تُحتسب ضمن الـ100 الخاصة بأيٍّ منهما، وهدف الـ100 هنا عدّاد مستقل لهذا الفيد فقط.
+    هذه لوحة ورقية للمتابعة والاختبار، وليست إشارة تداول حية.</p>
+    <div class="gold-state flat" id="goldState">
+      <div class="gold-word">جارٍ التحميل…</div>
+      <div class="gold-sub">نحمّل شموع الذهب H4 من biquote…</div>
+    </div>
+    <div class="gold-kv" id="goldLevels"></div>
+    <p class="gold-note" id="goldLastRun"></p>
+    <div class="gold-bt" id="goldBacktest">
+      <h3>نتيجة الباك تست — أرقام صريحة، بلا تجميل</h3>
+      <ul>
+        <li><b class="num">520</b> صفقة · معامل الربح <b class="num">PF 1.322</b> · <b class="num">+86.17R</b> — Dukascopy spot، 2019–2026.</li>
+        <li>البوابة <b class="num">6/7</b> وفق الـ placebo المطابق (like-for-like) — اعتُمد بقرار حوكمة وما زال بانتظار تأكيدك أو التراجع عنه؛ والـ placebo بالبناء المجمّد <b class="num">0.950</b> مسجّل بجانبه.</li>
+        <li>العنصر الوحيد الذي ما زال يفشل: PF حسب النصف (النصف الأول <b class="num">1.161</b> مقابل <b class="num">1.2</b> المطلوب).</li>
+        <li>الفترة 2019–2024 مجمّعة مسطّحة — بلا ربح ذي دلالة إحصائية.</li>
+        <li>كل الأرقام داخل العيّنة (in-sample) — ليست إثباتاً أن الاستراتيجية رابحة.</li>
+        <li>ورقي فقط: لا إشارات حية من هذه الاستراتيجية، ولا تداول حقيقي، ولا مال حقيقي.</li>
+        <li>احتمال اجتياز البوابة على 100 صفقة ورقية ≈ <b class="num">15%</b> حتى لو كان الأداء كما تم قياسه؛ والمدة المتوقعة لجمعها <b class="num">~17–19 شهراً</b>.</li>
+      </ul>
+    </div>
+    <div class="gold-sec">
+      <h3>الدفتر الورقي — فيد biquote (هذا المتصفح)</h3>
+      <p class="gold-note" id="goldJournalMeta"></p>
+      <div id="goldJournal"><p class="gold-empty">لا صفقات ورقية بعد في هذا المتصفح.</p></div>
+      <div class="gold-actions">
+        <button id="goldDownloadCsv" type="button">تنزيل الدفتر (CSV)</button>
+        <button id="goldDownloadJson" type="button">تنزيل الدفتر (JSON)</button>
+        <button id="goldReplayBtn" type="button" class="primary">إعادة تشغيل آخر 30 يوماً</button>
+      </div>
+      <div id="goldReplay"></div>
+    </div>
+  </div>
+</section>
+</div>
 
 <div class="standalone">
   <p><b>النشر الخارجي:</b> نزّل نسخة الموقع الكاملة في ملف واحد، وارفعه باسم <span class="num">index.html</span>
@@ -504,6 +583,7 @@ function applyTick(id, t, source){
   if (t.low != null) q.low = t.low;
 
   state.lastTickAt = q.at;
+  if (id === "XAUUSD" && typeof onGoldTick === "function") onGoldTick(t.price);
   state.tickWindow.push(q.at);
 
   var r = rowRefs[id];
@@ -1340,6 +1420,703 @@ connectBiquote(0);
 connectBinance(0);
 loadSnapshot(true);
 loadCandles();
+</script>
+<script>
+/* ============================================================================
+   trail_engine.js — C-exit-trail signal engine (Gold XAUUSD, H4)
+   ----------------------------------------------------------------------------
+   A line-by-line JavaScript mirror of the FROZEN rules in
+   paper_journal_trail.md, implemented in Python as run_C3(exit_mode="trail")
+   in backtest_round6.py (reused verbatim by paper_trade_trail.py).
+   NO rule is tuned, changed or added here. Any deviation from run_C3 is a
+   bug, not a feature — see BUILD_NOTE.md and TEST_EVIDENCE.md.
+
+   Bars: [{ t, o, h, l, c }] with t = bar OPEN time in ms since epoch (UTC).
+   The engine only ever sees CLOSED bars; the caller must drop the forming
+   bar before calling runTrail / openState / pendingState.
+
+   Works in Node (module.exports) and in the browser (window.TrailEngine).
+   ========================================================================== */
+(function (root, factory) {
+  if (typeof module !== "undefined" && module.exports) module.exports = factory();
+  else root.TrailEngine = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  var COST_OZ = 0.35;      // $/oz round-trip, frozen
+  var RISK_USD = 50.0;     // 0.5% of $10,000, frozen
+  var DON_ENTRY = 20;      // Donchian entry channel, frozen
+  var DON_EXIT = 10;       // Donchian exit channel, frozen
+  var ATR_PERIOD = 14;     // ATR(14) H4, frozen
+  var TRAIL_MULT = 1.5;    // trailing stop = 1.5 x ATR(entry), frozen
+  var START_I = 21;        // first bar run_C3 can signal on (needs 20 prior bars)
+
+  /* Rounding that matches Python round(x, 2) / round(x, 3) EXACTLY.
+     Python rounds half-to-even on the exact decimal value of the double.
+     Math.round(x*100)/100 multiplies first and can push a value like
+     1413.695 (stored as 1413.6949999...) up across the .5 boundary (1-cent
+     error). toFixed() rounds half-up, which is wrong on exact ties such as
+     2386.625 (Python -> 2386.62, toFixed -> 2386.63). This does decimal
+     half-even rounding on the exact value (via toFixed(20), which resolves
+     the value far finer than the double spacing near these magnitudes),
+     so it agrees with Python on every field (verified: 0 diffs, Node test). */
+  function pyRound(x, nd) {
+    if (!isFinite(x)) return x;
+    var neg = x < 0;
+    var s = Math.abs(x).toFixed(20);
+    var dot = s.indexOf(".");
+    var intPart = s.slice(0, dot), frac = s.slice(dot + 1);
+    var keep = frac.slice(0, nd);
+    while (keep.length < nd) keep += "0";
+    var rest = frac.slice(nd);
+    var d = rest.charCodeAt(0) - 48, anyAfter = false;
+    for (var j = 1; j < rest.length; j++) {
+      if (rest.charCodeAt(j) !== 48) { anyAfter = true; break; }
+    }
+    var up;
+    if (d > 5) up = true;
+    else if (d < 5) up = false;
+    else if (anyAfter) up = true;               // strictly past the tie
+    else {                                       // exact tie: round to even
+      var lastDigit = nd === 0
+        ? intPart.charCodeAt(intPart.length - 1) - 48
+        : keep.charCodeAt(keep.length - 1) - 48;
+      up = (lastDigit % 2 === 1);
+    }
+    var out;
+    if (!up) {
+      out = intPart + (nd ? "." + keep : "");
+    } else {
+      var digits = (intPart + keep).split(""), p = digits.length - 1;
+      while (p >= 0) {
+        var dd = digits[p].charCodeAt(0) - 48 + 1;
+        if (dd === 10) { digits[p] = "0"; p--; }
+        else { digits[p] = String(dd); break; }
+      }
+      if (p < 0) digits.unshift("1");
+      var all = digits.join(""), cut = all.length - nd;
+      out = nd ? all.slice(0, cut) + "." + all.slice(cut) : all;
+    }
+    var v = parseFloat(out);
+    return neg ? (v === 0 ? 0 : -v) : v;
+  }
+  function round2(x) { return pyRound(x, 2); }
+  function round3(x) { return pyRound(x, 3); }
+
+  /* ATR(14) with EXACTLY pandas semantics (bt.atr in backtest.py):
+       TR[i] = max(H-L, |H - C[i-1]|, |L - C[i-1]|); TR[0] is NaN (no prior close).
+       EWMA alpha = 1/14, adjust=False, min_periods=14: y starts at the first
+       non-NaN TR, y = (1-a)*y + a*TR; the first valid value appears once 14
+       non-NaN TRs have been seen (index 14 here, because TR[0] is NaN).
+     This is NOT the site's atrSeries() (Wilder SMA-seeded); do not substitute it. */
+  function computeAtr(bars, period) {
+    period = period || ATR_PERIOD;
+    var alpha = 1 / period, out = new Array(bars.length).fill(null);
+    var y = null, count = 0;
+    for (var i = 0; i < bars.length; i++) {
+      var tr;
+      if (i === 0) tr = NaN;
+      else tr = Math.max(bars[i].h - bars[i].l,
+        Math.abs(bars[i].h - bars[i - 1].c), Math.abs(bars[i].l - bars[i - 1].c));
+      if (!isFinite(tr)) continue;               // NaN TR: state carries, not counted
+      if (y === null) y = tr;                     // first non-NaN TR seeds the EWMA
+      else y = (1 - alpha) * y + alpha * tr;
+      count++;
+      if (count >= period) out[i] = y;            // min_periods = 14
+    }
+    return out;
+  }
+
+  /* lots_for: floor(50 / (stop_dist * 100) * 100 + 1e-9) / 100  (backtest.py) */
+  function lotsFor(stopDist) {
+    if (!(stopDist > 0)) return 0;
+    return Math.floor(RISK_USD / (stopDist * 100) * 100 + 1e-9) / 100;
+  }
+
+  /* trade_pnl: gross = (exit-entry)*dir*lots*100; cost = 0.35*lots*100;
+     net = gross - cost; r = net / (stop_dist*lots*100)  (backtest.py) */
+  function tradePnl(direction, entry, exitPrice, lots, stopDist) {
+    var gross = (exitPrice - entry) * direction * lots * 100;
+    var cost = COST_OZ * lots * 100;
+    var net = gross - cost;
+    var r = (lots > 0 && stopDist > 0) ? net / (stopDist * lots * 100) : 0;
+    return { pnlUsd: net, r: r };
+  }
+
+  function maxHigh(bars, from, to) {           // bars[from .. to-1], like iloc[from:to]
+    var m = -Infinity;
+    for (var k = from; k < to; k++) if (bars[k].h > m) m = bars[k].h;
+    return m;
+  }
+  function minLow(bars, from, to) {
+    var m = Infinity;
+    for (var k = from; k < to; k++) if (bars[k].l < m) m = bars[k].l;
+    return m;
+  }
+
+  /* Mirror of run_C3(h4f, exit_mode="trail") — same scan order, same checks,
+     same rounding of the stored trade fields (2dp prices/$, 3dp R). */
+  function runTrail(bars) {
+    var atr = computeAtr(bars, ATR_PERIOD);
+    var trades = [], siglog = [];
+    var n = bars.length, i = START_I;
+    while (i < n - 1) {
+      var prevHi = maxHigh(bars, Math.max(0, i - DON_ENTRY), i);
+      var prevLo = minLow(bars, Math.max(0, i - DON_ENTRY), i);
+      var prevClose = bars[i - 1].c;
+      var direction = 0;
+      if (bars[i].c > prevHi && prevClose <= prevHi) direction = 1;
+      else if (bars[i].c < prevLo && prevClose >= prevLo) direction = -1;
+      if (direction === 0) { i++; continue; }
+      var atrI = atr[i];
+      if (atrI === null || !isFinite(atrI)) { i++; continue; }
+      var rng = bars[i].h - bars[i].l;
+      var beyond = direction === 1 ? bars[i].c - prevHi : prevLo - bars[i].c;
+      var entry = bars[i + 1].o;
+      var slDist = atrI;
+      var stop = direction === 1 ? entry - slDist : entry + slDist;
+      if (COST_OZ / slDist > 0.05) {            // cost filter, frozen
+        siglog.push({ time: bars[i].t, direction: direction === 1 ? "long" : "short", reason: "cost_skip" });
+        i++; continue;
+      }
+      var lots = lotsFor(slDist);
+      if (lots < 0.01) {                         // lot floor, frozen
+        siglog.push({ time: bars[i].t, direction: direction === 1 ? "long" : "short", reason: "lot_skip" });
+        i++; continue;
+      }
+      var slCur = stop;
+      var exitPrice = null, exitReason = null, exitK = null;
+      // Trail seeded with the ENTRY bar (i+1), closed by the time the
+      // management loop starts at i+2. Frozen definition (round 6).
+      var runExtreme, trail;
+      if (direction === 1) {
+        runExtreme = bars[i + 1].h;
+        trail = runExtreme - TRAIL_MULT * atrI;
+      } else {
+        runExtreme = bars[i + 1].l;
+        trail = runExtreme + TRAIL_MULT * atrI;
+      }
+      for (var k = i + 2; k < n; k++) {
+        var row = bars[k];
+        if (direction === 1) {
+          // Exit level: the HIGHER of stop / trail is hit first as price falls.
+          var level = Math.max(slCur, trail);
+          if (row.l <= level) {
+            exitPrice = level; exitReason = trail > slCur ? "trail_stop" : "stop"; exitK = k;
+            break;
+          }
+          if (row.h >= entry + slDist) slCur = entry;   // breakeven at +1R
+          var donLo = minLow(bars, Math.max(0, k - DON_EXIT), k);
+          if (row.c < donLo) {
+            exitPrice = row.c; exitReason = "donchian_exit"; exitK = k;
+            break;
+          }
+          runExtreme = Math.max(runExtreme, row.h);     // trail updates AFTER the exit check
+          trail = runExtreme - TRAIL_MULT * atrI;
+        } else {
+          var levelS = Math.min(slCur, trail);
+          if (row.h >= levelS) {
+            exitPrice = levelS; exitReason = trail < slCur ? "trail_stop" : "stop"; exitK = k;
+            break;
+          }
+          if (row.l <= entry - slDist) slCur = entry;   // breakeven at +1R
+          var donHi = maxHigh(bars, Math.max(0, k - DON_EXIT), k);
+          if (row.c > donHi) {
+            exitPrice = row.c; exitReason = "donchian_exit"; exitK = k;
+            break;
+          }
+          runExtreme = Math.min(runExtreme, row.l);
+          trail = runExtreme + TRAIL_MULT * atrI;
+        }
+      }
+      if (exitPrice === null) {
+        exitPrice = bars[n - 1].c; exitReason = "end_of_data"; exitK = n - 1;
+      }
+      var pnl = tradePnl(direction, entry, exitPrice, lots, slDist);
+      trades.push({
+        candidate: "C-exit-trail",
+        direction: direction === 1 ? "long" : "short",
+        entry_time: bars[i + 1].t, exit_time: bars[exitK].t,
+        entry: round2(entry), exit: round2(exitPrice), stop: round2(stop),
+        stop_dist: round2(slDist), lots: lots,
+        pnl_usd: round2(pnl.pnlUsd), r: round3(pnl.r),
+        exit_reason: exitReason,
+        breakout_time: bars[i].t, breakout_range: round2(rng),
+        beyond_channel: round2(beyond), exit_mode: "trail"
+      });
+      siglog.push({ time: bars[i].t, direction: direction === 1 ? "long" : "short",
+        reason: "traded", breakout_range: round2(rng), beyond_channel: round2(beyond) });
+      i = exitK + 1;                             // one open trade at a time
+    }
+    return { trades: trades, siglog: siglog, atr: atr };
+  }
+
+  /* Mirror of open_position_state() in paper_trade_trail.py: replay the
+     management loop for a trade still open at data end, same check order
+     (stop/trail, breakeven, Donchian, trail update). Returns null if the
+     replay says the trade would already have exited. */
+  function openState(bars, trade) {
+    var atr = computeAtr(bars, ATR_PERIOD);
+    var direction = trade.direction === "long" ? 1 : -1;
+    var entry = trade.entry, slDist = trade.stop_dist, atrI = slDist;
+    var entryIdx = -1;
+    for (var i = 0; i < bars.length; i++) if (bars[i].t === trade.entry_time) { entryIdx = i; break; }
+    if (entryIdx < 0) return null;
+    var stop = trade.stop, slCur = stop;
+    var runExtreme, trail;
+    if (direction === 1) {
+      runExtreme = bars[entryIdx].h;
+      trail = runExtreme - TRAIL_MULT * atrI;
+    } else {
+      runExtreme = bars[entryIdx].l;
+      trail = runExtreme + TRAIL_MULT * atrI;
+    }
+    var n = bars.length;
+    for (var k = entryIdx + 1; k < n; k++) {
+      var row = bars[k];
+      if (direction === 1) {
+        var level = Math.max(slCur, trail);
+        if (row.l <= level) return null;
+        if (row.h >= entry + slDist) slCur = entry;
+        var donLo = minLow(bars, Math.max(0, k - DON_EXIT), k);
+        if (row.c < donLo) return null;
+        runExtreme = Math.max(runExtreme, row.h);
+        trail = runExtreme - TRAIL_MULT * atrI;
+      } else {
+        var levelS = Math.min(slCur, trail);
+        if (row.h >= levelS) return null;
+        if (row.l <= entry - slDist) slCur = entry;
+        var donHi = maxHigh(bars, Math.max(0, k - DON_EXIT), k);
+        if (row.c > donHi) return null;
+        runExtreme = Math.min(runExtreme, row.l);
+        trail = runExtreme + TRAIL_MULT * atrI;
+      }
+    }
+    return { stop_current: round2(slCur), trail_current: round2(trail),
+      last_bar: bars[n - 1].t, atr: atr };
+  }
+
+  /* Levels for the NEXT (forming) bar, i.e. the window run_C3 would use if
+     that bar became breakout bar i: highest high / lowest low of the 20
+     closed bars before it. Live price distance to each level, in $ and ATR. */
+  function pendingState(closedBars, livePrice) {
+    var atr = computeAtr(closedBars, ATR_PERIOD);
+    var n = closedBars.length;
+    if (n < DON_ENTRY + 1) return null;
+    var upper = maxHigh(closedBars, n - DON_ENTRY, n);
+    var lower = minLow(closedBars, n - DON_ENTRY, n);
+    var atrLast = atr[n - 1];
+    return {
+      donHi20: round2(upper), donLo20: round2(lower),
+      atr14: atrLast === null ? null : round2(atrLast),
+      lastClosedBar: closedBars[n - 1].t,
+      distToUpperUsd: livePrice == null ? null : round2(upper - livePrice),
+      distToLowerUsd: livePrice == null ? null : round2(livePrice - lower),
+      distToUpperAtr: (livePrice == null || !atrLast) ? null : round3((upper - livePrice) / atrLast),
+      distToLowerAtr: (livePrice == null || !atrLast) ? null : round3((livePrice - lower) / atrLast)
+    };
+  }
+
+  /* The 10-period Donchian opposite-channel level the NEXT closed bar's
+     close will be tested against (exit check at k uses bars[k-10 .. k-1]).
+     For a long trade the exit level is the lowest low of the last 10 closed
+     bars; for a short trade the highest high. */
+  function exitDonchian(closedBars, direction) {
+    var n = closedBars.length;
+    if (n < DON_EXIT) return null;
+    return direction === "long"
+      ? round2(minLow(closedBars, n - DON_EXIT, n))
+      : round2(maxHigh(closedBars, n - DON_EXIT, n));
+  }
+
+  /* Unrealised open R at a live price, same R definition as trade_pnl
+     (net of the $0.35/oz cost): ((price-entry)*dir - 0.35) / stop_dist. */
+  function openR(trade, livePrice) {
+    if (livePrice == null || !trade.stop_dist) return null;
+    var dir = trade.direction === "long" ? 1 : -1;
+    return round3(((livePrice - trade.entry) * dir - COST_OZ) / trade.stop_dist);
+  }
+
+  function tradeId(trade) {
+    return "biquote|" + trade.entry_time + "|" + trade.direction;
+  }
+
+  return {
+    COST_OZ: COST_OZ, RISK_USD: RISK_USD, DON_ENTRY: DON_ENTRY, DON_EXIT: DON_EXIT,
+    ATR_PERIOD: ATR_PERIOD, TRAIL_MULT: TRAIL_MULT,
+    computeAtr: computeAtr, lotsFor: lotsFor, tradePnl: tradePnl,
+    runTrail: runTrail, openState: openState,
+    pendingState: pendingState, exitDonchian: exitDonchian,
+    openR: openR, tradeId: tradeId
+  };
+});
+
+</script>
+<script>
+"use strict";
+/* ============================================================================
+   Gold Strategy — paper signals panel (C-exit-trail, XAUUSD H4, biquote feed)
+   ----------------------------------------------------------------------------
+   Live, in-browser paper trading of the FROZEN C-exit-trail rules
+   (paper_journal_trail.md / run_C3 exit_mode="trail"). The signal engine is
+   TrailEngine (trail_engine.js), verified in Node to reproduce the Python
+   reference trade-for-trade on the full 2019-2026 window (520 trades,
+   +86.17R, 0 field diffs).
+
+   Data: the site's existing biquote H4 candles (XAUUSD, limit 500) + live
+   ticks to update the forming H4 candle. The engine only ever sees CLOSED
+   H4 bars; the forming bar is excluded until its 4-hour window has elapsed.
+
+   Paper journal: localStorage only, this browser. A trade counts as paper
+   ONLY if its entry bar opened after this panel first ran here
+   (firstRunAt) — no backfill, ever. Trades from before that moment are
+   history and are never logged. Replay trades are labelled REPLAY and are
+   never written to the paper journal. Per-feed rules from the frozen
+   journal apply to this feed (biquote spot, this browser): logging stops
+   at 100 paper trades (sample closed) or below -15R (killed).
+
+   No live trading, no real money, no signals presented as advice.
+   ========================================================================== */
+var GOLD_TF_MS = 4 * 3600 * 1000;
+var GOLD_FEED = "biquote spot (website)";
+var GOLD_LS_FIRST = "goldTrail.firstRunAt.v1";
+var GOLD_LS_JOURNAL = "goldTrail.journal.v1";
+var GOLD_LS_STATE = "goldTrail.state.v1";
+var GOLD_TARGET_TRADES = 100;
+var GOLD_KILL_R = -15;
+
+var gold = {
+  closed: [], forming: null, loaded: false, loadError: false,
+  firstRunAt: null, journal: [], killed: false, completed: false,
+  open: null, openState: null, lastRun: null, lastTickUiAt: 0,
+  replayRows: null
+};
+
+function goldFmt(ms) {
+  if (ms == null) return "—";
+  return new Date(ms).toISOString().slice(0, 16).replace("T", " ") + " UTC";
+}
+function goldFmtCairo(ms) {
+  if (ms == null) return "—";
+  return new Date(ms).toLocaleString("en-GB", {
+    timeZone: "Africa/Cairo", day: "2-digit", month: "short",
+    hour: "2-digit", minute: "2-digit"
+  });
+}
+function goldLoadPersisted() {
+  try {
+    var first = localStorage.getItem(GOLD_LS_FIRST);
+    if (first) gold.firstRunAt = parseInt(first, 10);
+    else {
+      gold.firstRunAt = Date.now();
+      localStorage.setItem(GOLD_LS_FIRST, String(gold.firstRunAt));
+    }
+    var j = localStorage.getItem(GOLD_LS_JOURNAL);
+    gold.journal = j ? JSON.parse(j) : [];
+    var st = localStorage.getItem(GOLD_LS_STATE);
+    if (st) {
+      var s = JSON.parse(st);
+      gold.killed = !!s.killed; gold.completed = !!s.completed;
+    }
+  } catch (e) { gold.firstRunAt = Date.now(); gold.journal = []; }
+}
+function goldSavePersisted() {
+  try {
+    localStorage.setItem(GOLD_LS_JOURNAL, JSON.stringify(gold.journal));
+    localStorage.setItem(GOLD_LS_STATE,
+      JSON.stringify({ killed: gold.killed, completed: gold.completed }));
+  } catch (e) { /* private mode: journal lives in memory for this session */ }
+}
+function goldSubtotal() {
+  var n = gold.journal.length, r = 0, w = 0, l = 0;
+  gold.journal.forEach(function (t) {
+    r += t.r; if (t.r > 0) w++; else if (t.r < 0) l++;
+  });
+  return { n: n, r: Math.round(r * 1000) / 1000, wins: w, losses: l };
+}
+
+/* ---------------- data: biquote H4 candles + live ticks ---------------- */
+function goldFetchH4() {
+  fetch("https://biquote.io/api/XAUUSD/ohlc?interval=4h&limit=500")
+    .then(function (resp) { if (!resp.ok) throw new Error(resp.status); return resp.json(); })
+    .then(function (json) {
+      var bars = (json.bars || []).map(function (b) {
+        return { t: Date.parse(b.openTime), o: b.open, h: b.high, l: b.low, c: b.close, isOpen: !!b.isOpen };
+      }).filter(function (b) { return isFinite(b.t) && b.o != null; });
+      bars.sort(function (a, b) { return a.t - b.t; });
+      bars = bars.filter(function (b, i) { return i === 0 || b.t > bars[i - 1].t; });
+      var now = Date.now(), closed = [], forming = null;
+      bars.forEach(function (b) {
+        var isClosed = b.isOpen === false || (b.t + GOLD_TF_MS <= now);
+        if (isClosed) closed.push({ t: b.t, o: b.o, h: b.h, l: b.l, c: b.c });
+        else forming = { t: b.t, o: b.o, h: b.h, l: b.l, c: b.c };
+      });
+      gold.closed = closed;
+      gold.forming = forming;
+      gold.loaded = true; gold.loadError = false;
+      goldRunEngine();
+    })
+    .catch(function () {
+      gold.loadError = true;
+      goldRenderState();
+    });
+}
+
+/* Called from applyTick() (one-line hook) for every XAUUSD tick. */
+function onGoldTick(price) {
+  if (!gold.loaded || !gold.forming || price == null) return;
+  var f = gold.forming;
+  f.c = price;
+  if (price > f.h) f.h = price;
+  if (price < f.l) f.l = price;
+  var now = Date.now();
+  if (now >= f.t + GOLD_TF_MS) {
+    // The forming bar closed: it becomes a closed bar, a new one starts.
+    gold.closed.push({ t: f.t, o: f.o, h: f.h, l: f.l, c: f.c });
+    var bucket = Math.floor(now / GOLD_TF_MS) * GOLD_TF_MS;
+    gold.forming = { t: bucket, o: price, h: price, l: price, c: price };
+    goldRunEngine();
+  }
+  if (now - gold.lastTickUiAt > 1000) {
+    gold.lastTickUiAt = now;
+    goldRenderState(); // live open R / pending distances ride the tick
+  }
+}
+
+/* ---------------- engine run + paper logging ---------------- */
+function goldRunEngine() {
+  var closed = gold.closed;
+  if (closed.length < 25) {
+    goldRenderState();
+    return;
+  }
+  var res = TrailEngine.runTrail(closed);
+  var openTrades = res.trades.filter(function (t) { return t.exit_reason === "end_of_data"; });
+  gold.open = openTrades.length ? openTrades[0] : null;
+  gold.openState = gold.open ? TrailEngine.openState(closed, gold.open) : null;
+  gold.lastRun = {
+    at: Date.now(), bars: closed.length,
+    skips: res.siglog.filter(function (s) { return s.reason !== "traded"; }).length
+  };
+  var closedTrades = res.trades.filter(function (t) { return t.exit_reason !== "end_of_data"; });
+  goldLogNewTrades(closedTrades);
+  goldRenderAll();
+}
+
+function goldLogNewTrades(closedTrades) {
+  if (gold.killed || gold.completed) return;
+  var seen = {};
+  gold.journal.forEach(function (t) { seen[TrailEngine.tradeId(t)] = true; });
+  var added = false;
+  closedTrades.forEach(function (t) {
+    var id = TrailEngine.tradeId(t);
+    if (seen[id]) return;
+    if (t.entry_time < gold.firstRunAt) return; // history: never backfilled
+    gold.journal.push({
+      candidate: "C-exit-trail", feed: GOLD_FEED, kind: "paper",
+      direction: t.direction, entry_time: t.entry_time, exit_time: t.exit_time,
+      entry: t.entry, exit: t.exit, stop: t.stop, stop_dist: t.stop_dist,
+      lots: t.lots, r: t.r, pnl_usd: t.pnl_usd, exit_reason: t.exit_reason
+    });
+    seen[id] = true; added = true;
+  });
+  if (!added) return;
+  var sub = goldSubtotal();
+  if (sub.n >= GOLD_TARGET_TRADES) gold.completed = true;
+  else if (sub.r < GOLD_KILL_R) gold.killed = true;
+  goldSavePersisted();
+}
+
+/* ---------------- rendering ---------------- */
+function goldRenderAll() {
+  goldRenderState();
+  goldRenderJournal();
+}
+function goldRenderState() {
+  var box = $("goldState"), levels = $("goldLevels");
+  if (!box) return;
+  if (!gold.loaded) {
+    box.className = "gold-state flat";
+    box.innerHTML = '<div class="gold-word">' + (gold.loadError ? "تعذّر تحميل الشموع" : "جارٍ التحميل…") + "</div>" +
+      '<div class="gold-sub">' + (gold.loadError
+        ? "تعذّر تحميل شموع الذهب H4 من biquote — إعادة المحاولة تلقائياً كل دقيقة."
+        : "نحمّل شموع الذهب H4 من biquote…") + "</div>";
+    levels.innerHTML = "";
+    return;
+  }
+  var price = (typeof state !== "undefined" && state.quotes.XAUUSD) ? state.quotes.XAUUSD.price : null;
+  var closed = gold.closed;
+  var lastBar = closed[closed.length - 1];
+  var kv = [];
+  function cell(value, label) {
+    kv.push('<div><b class="num">' + value + "</b><span>" + label + "</span></div>");
+  }
+  if (gold.open && gold.openState) {
+    var t = gold.open, st = gold.openState;
+    var dir = t.direction === "long" ? 1 : -1;
+    var effLevel = dir > 0
+      ? Math.max(st.stop_current, st.trail_current)
+      : Math.min(st.stop_current, st.trail_current);
+    var openR = TrailEngine.openR(t, price);
+    var donExit = TrailEngine.exitDonchian(closed, t.direction);
+    box.className = "gold-state " + t.direction;
+    box.innerHTML = '<div class="gold-word">' + (dir > 0 ? "شراء — صفقة ورقية مفتوحة" : "بيع — صفقة ورقية مفتوحة") + "</div>" +
+      '<div class="gold-sub">دخول <span class="num">' + fmt(t.entry, 2) + '</span> · وقف مبدئي <span class="num">' + fmt(t.stop, 2) +
+      '</span> · آخر شمعة H4 مغلقة <span class="num">' + goldFmt(st.last_bar) + '</span> (' + goldFmtCairo(st.last_bar) + ' بتوقيت القاهرة)</div>';
+    cell(fmt(t.entry, 2), "الدخول");
+    cell(fmt(st.stop_current, 2), "الوقف الحالي" + (st.stop_current === t.entry ? " (تعادل)" : ""));
+    cell(fmt(st.trail_current, 2), "الوقف المتحرك الحالي");
+    cell(fmt(effLevel, 2), "مستوى الخروج الفعّال (الأقرب)");
+    cell(openR == null ? "—" : (openR > 0 ? "+" : "") + openR.toFixed(2) + "R", "R المفتوحة (غير محققة، بعد التكلفة)");
+    cell(donExit == null ? "—" : fmt(donExit, 2), "مستوى خروج دونتشيان-10 المعاكس");
+    var pend = TrailEngine.pendingState(closed, null);
+    cell(pend && pend.atr14 != null ? fmt(pend.atr14, 2) : "—", "ATR(14) ‏H4");
+    cell(goldFmt(lastBar.t), "آخر شمعة H4 مغلقة");
+  } else {
+    var pend = TrailEngine.pendingState(closed, price);
+    box.className = "gold-state flat";
+    box.innerHTML = '<div class="gold-word">لا إشارة — بانتظار كسر</div>' +
+      '<div class="gold-sub">لا صفقة ورقية مفتوحة · آخر شمعة H4 مغلقة <span class="num">' + goldFmt(lastBar.t) +
+      "</span> (" + goldFmtCairo(lastBar.t) + " بتوقيت القاهرة)" +
+      (gold.lastRun ? ' · آخر حساب <span class="num">' + goldFmt(gold.lastRun.at) + "</span>" : "") + "</div>";
+    if (pend) {
+      cell(fmt(pend.donHi20, 2), "دونتشيان-20 الأعلى (كسره = شراء)");
+      cell(fmt(pend.donLo20, 2), "دونتشيان-20 الأدنى (كسره = بيع)");
+      cell(pend.distToUpperUsd == null ? "—" : fmt(pend.distToUpperUsd, 2) + " $ · " + pend.distToUpperAtr + " ATR",
+        "المسافة للشراء (السعر الحي)");
+      cell(pend.distToLowerUsd == null ? "—" : fmt(pend.distToLowerUsd, 2) + " $ · " + pend.distToLowerAtr + " ATR",
+        "المسافة للبيع (السعر الحي)");
+      cell(pend.atr14 != null ? fmt(pend.atr14, 2) : "—", "ATR(14) ‏H4");
+      cell(goldFmt(pend.lastClosedBar), "آخر شمعة H4 مغلقة");
+    }
+  }
+  levels.innerHTML = kv.join("");
+  var meta = $("goldLastRun");
+  if (meta && gold.lastRun) {
+    meta.textContent = "شموع H4 مغلقة محمّلة: " + gold.lastRun.bars +
+      " · إشارات تم تخطيها في النافذة (تكلفة/لوت): " + gold.lastRun.skips +
+      " · آخر حساب: " + goldFmt(gold.lastRun.at);
+  }
+}
+function goldJournalRowsHtml(rows, kind) {
+  return rows.map(function (t) {
+    var badge = kind === "paper"
+      ? '<span class="badge paper">ورقي</span>'
+      : '<span class="badge replay">REPLAY</span>';
+    return "<tr><td>" + badge + "</td>" +
+      "<td>" + (t.direction === "long" ? "شراء" : "بيع") + "</td>" +
+      '<td class="num">' + goldFmt(t.entry_time) + "</td>" +
+      '<td class="num">' + (t.exit_time ? goldFmt(t.exit_time) : "— مفتوحة") + "</td>" +
+      '<td class="num">' + fmt(t.entry, 2) + "</td>" +
+      '<td class="num">' + (t.exit == null ? "—" : fmt(t.exit, 2)) + "</td>" +
+      '<td class="num">' + fmt(t.stop, 2) + "</td>" +
+      '<td class="num ' + (t.r > 0 ? "up" : t.r < 0 ? "down" : "") + '">' +
+      (t.r == null ? "—" : (t.r > 0 ? "+" : "") + t.r.toFixed(3) + "R") + "</td>" +
+      "<td>" + (t.exit_reason || "—") + "</td></tr>";
+  }).join("");
+}
+function goldRenderJournal() {
+  var host = $("goldJournal");
+  if (!host) return;
+  var sub = goldSubtotal();
+  var meta = $("goldJournalMeta");
+  if (meta) {
+    meta.textContent = "بداية التسجيل الورقي في هذا المتصفح: " + goldFmt(gold.firstRunAt) +
+      " (" + goldFmtCairo(gold.firstRunAt) + " بتوقيت القاهرة) — الصفقات التي فُتحت قبلها لا تُحتسب (لا إعادة ملء). " +
+      "المجموع الورقي (" + GOLD_FEED + "): " + sub.n + " صفقة · " +
+      (sub.r > 0 ? "+" : "") + sub.r.toFixed(2) + "R · " + sub.wins + " فوز / " + sub.losses + " خسارة" +
+      " · الهدف 100 صفقة ورقية" +
+      (gold.completed ? " · اكتملت العيّنة (100) — توقّف التسجيل." :
+        gold.killed ? " · أُوقف التسجيل (أقل من -15R)." : "");
+  }
+  if (!gold.journal.length) {
+    host.innerHTML = '<p class="gold-empty">لا صفقات ورقية بعد في هذا المتصفح. تُسجَّل الصفقة هنا فقط عندما تُغلَق بعد أن تكون قد فُتحت بعد بداية التسجيل أعلاه.</p>';
+    return;
+  }
+  var rows = gold.journal.slice().reverse();
+  host.innerHTML = '<div class="gold-table-wrap"><table class="gold-table">' +
+    "<thead><tr><th>النوع</th><th>الاتجاه</th><th>وقت الدخول</th><th>وقت الخروج</th>" +
+    "<th>الدخول</th><th>الخروج</th><th>الوقف</th><th>R</th><th>سبب الخروج</th></tr></thead>" +
+    "<tbody>" + goldJournalRowsHtml(rows, "paper") + "</tbody></table></div>";
+}
+
+/* ---------------- replay (verification only, never paper) ---------------- */
+function goldReplay() {
+  if (!gold.loaded || gold.closed.length < 25) return;
+  var res = TrailEngine.runTrail(gold.closed);
+  var cutoff = Date.now() - 30 * 24 * 3600 * 1000;
+  var rows = res.trades.filter(function (t) { return t.entry_time >= cutoff; });
+  var totalR = rows.reduce(function (s, t) { return s + (t.exit_reason === "end_of_data" ? 0 : t.r); }, 0);
+  var closedRows = rows.filter(function (t) { return t.exit_reason !== "end_of_data"; });
+  var host = $("goldReplay");
+  if (!host) return;
+  var html = '<p class="gold-note">إعادة تشغيل آخر 30 يوماً للتحقق من دورة الحياة (دخول ← تحديث الوقف المتحرك ← خروج) — ' +
+    "هذه الصفقات موسومة REPLAY وليست صفقات ورقية ولا تُحتسب في الدفتر. " +
+    "المحرّك يعمل على كل الشموع المحمّلة (" + gold.closed.length + " شمعة H4) حتى يكون ATR دافئاً، والعرض مقتصر على آخر 30 يوماً.</p>";
+  if (!rows.length) {
+    html += '<p class="gold-empty">لا صفقات في آخر 30 يوماً من الشموع المحمّلة.</p>';
+  } else {
+    html += '<p class="gold-note">النتيجة: ' + rows.length + " صفقة (" + closedRows.length + " مغلقة) · " +
+      (totalR > 0 ? "+" : "") + totalR.toFixed(2) + "R على الصفقات المغلقة.</p>" +
+      '<div class="gold-table-wrap"><table class="gold-table">' +
+      "<thead><tr><th>النوع</th><th>الاتجاه</th><th>وقت الدخول</th><th>وقت الخروج</th>" +
+      "<th>الدخول</th><th>الخروج</th><th>الوقف</th><th>R</th><th>سبب الخروج</th></tr></thead>" +
+      "<tbody>" + goldJournalRowsHtml(rows.slice().reverse(), "replay") + "</tbody></table></div>";
+  }
+  host.innerHTML = html;
+}
+
+/* ---------------- downloads ---------------- */
+function goldSaveBlob(blob, filename) {
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+function goldDownload(kind) {
+  var rows = gold.journal;
+  if (kind === "csv") {
+    var head = "candidate,feed,direction,entry_time,exit_time,entry,exit,stop,R,exit_reason\n";
+    var body = rows.map(function (r) {
+      return [r.candidate, '"' + r.feed + '"', r.direction,
+        new Date(r.entry_time).toISOString(), new Date(r.exit_time).toISOString(),
+        r.entry, r.exit, r.stop, r.r, r.exit_reason].join(",");
+    }).join("\n");
+    goldSaveBlob(new Blob(["\ufeff" + head + body], { type: "text/csv;charset=utf-8" }),
+      "gold-trail-paper-journal.csv");
+  } else {
+    var out = rows.map(function (r) {
+      return {
+        candidate: r.candidate, feed: r.feed, kind: r.kind, direction: r.direction,
+        entry_time: new Date(r.entry_time).toISOString(),
+        exit_time: new Date(r.exit_time).toISOString(),
+        entry: r.entry, exit: r.exit, stop: r.stop, stop_dist: r.stop_dist,
+        lots: r.lots, R: r.r, pnl_usd: r.pnl_usd, exit_reason: r.exit_reason
+      };
+    });
+    goldSaveBlob(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }),
+      "gold-trail-paper-journal.json");
+  }
+}
+
+/* ---------------- boot ---------------- */
+goldLoadPersisted();
+(function goldBind() {
+  var csvBtn = $("goldDownloadCsv");
+  if (csvBtn) csvBtn.addEventListener("click", function () { goldDownload("csv"); });
+  var jsonBtn = $("goldDownloadJson");
+  if (jsonBtn) jsonBtn.addEventListener("click", function () { goldDownload("json"); });
+  var replayBtn = $("goldReplayBtn");
+  if (replayBtn) replayBtn.addEventListener("click", goldReplay);
+})();
+goldFetchH4();
+setInterval(goldFetchH4, 60000); // re-fetch: catches closed bars even if ticks stall
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden) goldFetchH4();
+});
+
 </script>
 </body>
 </html>
